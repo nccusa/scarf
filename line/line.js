@@ -5,7 +5,7 @@
 //   在 LINE 裡打開 → liff.init → 拿 LINE 的 ID token → Edge Function gs-line 驗證後，回傳這個 LINE 帳號綁過的訂單
 //   綁過 1 筆：直接打開那筆訂單（order.html，進度、付款資訊、領取碼都在那一頁）
 //   綁過 2 筆以上：列出來讓同學選
-//   沒綁過：請同學輸入下單時填的手機和 Email，綁定一次
+//   沒綁過：請同學輸入下單時填的手機和 Email，綁定一次；綁好只有 1 筆就直接打開那筆訂單（12/13 04:17 會長同意）
 //   網址加 ?list=1（https://liff.line.me/2013151780-R5stZ98e?list=1）：不自動打開，顯示清單、加綁另一組手機和 Email、解除綁定
 // 隱私：LIFF 只要 openid 權限，拿不到 LINE 名稱、大頭貼、好友；資料庫只存 LINE 使用者編號的雜湊。
 // 設定：LIFF ID 和 Edge Function 網址可以在 config.js 加 line: { liffId, fn } 蓋過，沒加就用下面的預設值。
@@ -67,7 +67,8 @@
 <p class="err" id="lb-err" role="alert" hidden></p>
 <button class="btn btn-primary btn-block" type="submit">綁定並查看訂單</button>
 </form>
-<p class="small muted" style="margin-top:16px">我們只記住這個 LINE 帳號對應哪幾筆訂單，不會拿到你的 LINE 名稱、大頭貼或好友。</p>`
+<p class="small muted" style="margin-top:16px">我們只記住這個 LINE 帳號對應哪幾筆訂單，不會拿到你的 LINE 名稱、大頭貼或好友。</p>
+<p class="small" style="margin-top:12px">還沒<a href="https://line.me/R/ti/p/@558yzpue">加學生會 LINE 好友</a>？加了之後，在聊天室點選單「我的訂單」就會直接打開。</p>`
       + (again ? '<p class="small" style="margin-top:16px"><a href="./?list=1">回到我的訂單</a></p>' : orElse);
     GS.livePhone($('#lb-phone'));
     $('#lb').addEventListener('submit', async (ev) => {
@@ -79,7 +80,10 @@
         const r = await call('bind', { phone: GS.normPhone($('#lb-phone').value), email: GS.cleanEmail($('#lb-email').value) });
         GS.track('line_bind', { result: r.found ? 'found' : 'none' });
         if (!r.found) { er.textContent = NOT_FOUND; er.hidden = false; btn.disabled = false; return; }
-        listView(r.orders || [], '綁好了', '之後在 LINE 點「我的訂單」，會直接打開你的訂單。');
+        const list = r.orders || [];
+        // 第一次綁、只有 1 筆：直接打開那筆訂單（和之後每次點開一樣）；加綁或有好幾筆才列清單
+        if (!again && list.length === 1) { openOrder(list[0]); return; }
+        listView(list, '綁好了', '點一筆看進度和領取碼。之後在 LINE 點「我的訂單」就會直接看到。');
       } catch (err) { er.textContent = err.message; er.hidden = false; btn.disabled = false; }
     });
   }
