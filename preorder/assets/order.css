@@ -60,3 +60,5 @@
 
 /* 12/13 檢查回報：頂部「畢業領巾預購」連結太矮（A2） */
 .top .brand{min-height:44px}
+/* 12/13 用 LINE 查訂單 */
+.line-card p{margin:0 0 14px}

@@ -168,6 +168,15 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
       html += `<section class="card"><h2 class="h3">寄送</h2><p>付款已確認。${e(GS.Info ? GS.Info.shipText(cat) : '貨到後依序寄出')}，寄出時會寄信給你寄件編號。</p></section>`;
     }
 
+    // 用 LINE 查訂單（12/13 會長）：放在付款資訊、領取碼下面；取消、退款的訂單不放
+    if (C.lineLiffUrl && !['cancelled', 'refunded'].includes(o.status)) {
+      html += `
+<section class="card line-card no-print" aria-labelledby="h-line">
+  <h2 class="h3" id="h-line">用 LINE 查訂單</h2>
+  <p>加學生會 LINE 官方帳號，綁定一次，之後點選單「我的訂單」就能看進度和領取碼。</p>
+  <a class="btn btn-ghost" href="${e(C.lineLiffUrl)}" target="_blank" rel="noopener">用 LINE 綁定這筆訂單</a>
+</section>`;
+    }
     // 明細
     html += `
 <section class="sec" aria-labelledby="h-items">
