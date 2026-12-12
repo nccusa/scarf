@@ -183,7 +183,7 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
     <dt>Email</dt><dd><span id="em-now">${e(o.email)}</span>${['pending', 'reported', 'paid'].includes(o.status) ? ` <button type="button" class="linkbtn small" id="em-edit">打錯了，改 Email</button>
       <form id="em-form" hidden novalidate style="margin-top:8px"><div class="field"><label for="em-in" class="vh">新的 Email</label><input class="input" id="em-in" type="email" autocomplete="email" maxlength="120" spellcheck="false" value="${e(o.email)}"><span class="hint" id="em-tip" hidden></span><span class="err" id="em-err" hidden></span></div>
       <div class="actrow"><button type="submit" class="btn btn-primary btn-sm">儲存</button><button type="button" class="btn btn-ghost btn-sm" id="em-cancel">不改了</button></div></form>` : ''}</dd>
-    <dt>領取方式</dt><dd>${o.delivery === 'ship' && o.shipment ? `7-11 寄送：${e(o.shipment.store_name)}（${e(o.shipment.store_id)}），收件人 ${e(o.shipment.recipient_name)} ${e(o.shipment.recipient_phone)}` : '學生會辦公室領取'}</dd>
+    <dt>領取方式</dt><dd>${o.delivery === 'ship' && o.shipment ? `7-11 寄送：<span class="sysf">${e(o.shipment.store_name)}</span>（${e(o.shipment.store_id)}），收件人 ${e(o.shipment.recipient_name)} ${e(o.shipment.recipient_phone)}` : '學生會辦公室領取'}</dd>
     <dt>付款方式</dt><dd>${o.payment_method === 'cash' ? '現金' : o.payment_method === 'transfer' ? '轉帳' : '不用付款'}</dd>
     <dt>下單時間</dt><dd>${GS.dt(o.created_at)}</dd>
   </dl>
@@ -198,13 +198,13 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
   <form id="chg" novalidate>
     ${o.can_change_delivery ? `<fieldset class="tiles"><legend class="vh">領取方式</legend>
       <label class="tile"><input type="radio" name="dv" value="pickup" ${!ship ? 'checked' : ''}><span class="t">到學生會辦公室領</span><span class="p">免運費</span><span class="d">不用運費</span></label>
-      <label class="tile"><input type="radio" name="dv" value="ship" ${ship ? 'checked' : ''}><span class="t">7-11 店到店寄送</span><span class="p">＋${GS.money(cat ? cat.shipping_fee : 75)}</span><span class="d">${e(GS.pn('member'))}照樣算，另加運費</span></label>
+      <label class="tile"><input type="radio" name="dv" value="ship" ${ship ? 'checked' : ''}><span class="t">7-11 店到店寄送</span><span class="p">＋${GS.money(cat ? cat.shipping_fee : 75)}</span><span class="d">${e(GS.pn('member'))}照樣算，另加運費。<b class="d-warn">校內的維德門市不能收 7-11 寄送。</b></span></label>
     </fieldset>` : '<input type="hidden" name="dv" value="ship">'}
     <div id="chg-ship" ${ship ? '' : 'hidden'} style="margin-top:16px">
       <div class="field"><label for="c-rn">收件人真實姓名</label><input class="input" type="text" id="c-rn" maxlength="30" value="${e(sh.recipient_name || '')}" autocomplete="shipping name"></div>
       <div class="field"><label for="c-rp">收件人手機</label><input class="input" type="tel" id="c-rp" maxlength="16" inputmode="tel" value="${e(sh.recipient_phone || '')}"></div>
-      <div class="field"><label for="c-sid">7-11 門市店號</label><input class="input" type="text" id="c-sid" maxlength="6" inputmode="numeric" value="${e(sh.store_id || '')}"><span class="hint">不知道店號可以到<a href="${e(C.storeLookupUrl)}" target="_blank" rel="noopener">門市查詢</a>找</span></div>
-      <div class="field"><label for="c-sn">門市名稱</label><input class="input" type="text" id="c-sn" maxlength="40" value="${e(sh.store_name || '')}"></div>
+      <div class="field"><label for="c-sid">7-11 門市店號</label><input class="input" type="text" id="c-sid" maxlength="6" inputmode="numeric" autocomplete="off" value="${e(sh.store_id || '')}"><div class="store-info" id="c-sinfo" hidden aria-live="polite"></div><span class="hint">只要填店號，門市名稱和地址會自動帶出來。不知道店號可以到<a href="${e(C.storeLookupUrl)}" target="_blank" rel="noopener">門市查詢</a>找。</span></div>
+      <div class="field" hidden><label for="c-sn">門市名稱</label><input class="input" type="text" id="c-sn" maxlength="40" autocomplete="off" value="${e(sh.store_name || '')}"><span class="hint">門市資料暫時抓不到，請照門市查詢上的名稱填。</span></div>
     </div>
     <p class="err" id="chg-err" role="alert" hidden></p>
     <button class="btn btn-ghost" type="submit" style="margin-top:12px">儲存變更</button>
@@ -249,14 +249,21 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
     });
     const chg = $('#chg');
     if (chg) {
-      $$('input[name=dv]', chg).forEach((r) => r.addEventListener('change', () => { $('#chg-ship').hidden = r.value !== 'ship' || !r.checked; }));
-      GS.livePhone($('#c-rp')); GS.live($('#c-sid'), GS.digitsCheck(6, '7-11 店號'));
+      const shipOn = () => { const r = $('input[name=dv]:checked', chg) || $('input[name=dv]', chg); return r && r.value === 'ship'; };
+      const want = () => { if (shipOn()) GS.stores.load(); };   // 要改寄送資料時才抓門市清單
+      $$('input[name=dv]', chg).forEach((r) => r.addEventListener('change', () => { $('#chg-ship').hidden = r.value !== 'ship' || !r.checked; want(); }));
+      const dt = chg.closest('details'); if (dt) dt.addEventListener('toggle', () => { if (dt.open) want(); });
+      GS.livePhone($('#c-rp')); GS.liveStore($('#c-sid'), $('#c-sinfo'), $('#c-sn'));
+      $('#c-sid').addEventListener('focus', () => GS.stores.load());
       chg.addEventListener('submit', async (ev) => {
         ev.preventDefault();
         const dv = ($('input[name=dv]:checked', chg) || $('input[name=dv]', chg)).value;
         const p = { delivery: dv };
+        if (dv === 'ship' && !GS.stores.ready() && !GS.stores.failed()) await GS.stores.load();
         if (dv === 'ship') { const bad = ['#c-rp', '#c-sid'].find((id) => $(id)._live.bad(id === '#c-rp' ? '請填收件人手機' : '請填 7-11 門市店號')); if (bad) { $(bad).focus(); return; } }
-        if (dv === 'ship') p.shipment = { recipient_name: $('#c-rn').value, recipient_phone: GS.normPhone($('#c-rp').value), store_id: $('#c-sid').value.normalize('NFKC').replace(/\s+/g, ''), store_name: $('#c-sn').value };
+        if (dv === 'ship' && GS.stores.failed() && !$('#c-sn').value.trim()) { const er = $('#chg-err'); er.textContent = '請填門市名稱'; er.hidden = false; $('#c-sn').focus(); return; }
+        const sid = GS.normStore($('#c-sid').value), so = GS.stores.get(sid);
+        if (dv === 'ship') p.shipment = { recipient_name: $('#c-rn').value, recipient_phone: GS.normPhone($('#c-rp').value), store_id: sid, store_name: so ? so.name : $('#c-sn').value };
         try { render(await act('update_delivery', GS.api.updateDelivery(token, p))); }
         catch (err) { const er = $('#chg-err'); er.textContent = err.message; er.hidden = false; }
       });

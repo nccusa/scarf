@@ -101,7 +101,9 @@ ${st.members.length < room ? `<button type="button" class="linkbtn small" data-a
       const fee = g('shipping_fee', 75), ct = C.content || {};
       const pk = ct.pickup_info || `${GS.Info ? GS.Info.pickupText(cat) : ''}，帶領取碼來拿。`;
       const sp = ct.ship_info || (GS.Info ? GS.Info.shipText(cat) : '貨到後依序寄出') + '。';
-      const spNote = '';  // v6：寄送也可以用會費優惠價，不用再提醒
+      // 12/13 試匯入：校內的維德門市收不到交貨便（後台「寄送說明」已經寫了就不重複）
+      const spNote = /維德/.test(sp) ? '' : '校內的維德門市不能收 7-11 寄送。';
+      if (st.delivery === 'ship') GS.stores.load();
       el.innerHTML = `<fieldset class="tiles"><legend class="vh">怎麼拿到領巾</legend>
 ${g('pickup_enabled', true) === false ? '' : `<label class="tile"><input type="radio" name="delivery" value="pickup"${st.delivery === 'pickup' ? ' checked' : ''}><span class="t">到學生會辦公室領</span><span class="p">免運費</span><span class="d">${e(pk)}</span></label>`}
 ${g('ship_enabled', true) === false ? '' : `<label class="tile"><input type="radio" name="delivery" value="ship"${st.delivery === 'ship' ? ' checked' : ''}><span class="t">7-11 店到店寄送</span><span class="p">＋${GS.money(fee)}</span><span class="d">${e(sp)}${spNote ? `<b class="d-warn">${e(spNote)}</b>` : ''}</span></label>`}</fieldset>
@@ -109,14 +111,16 @@ ${g('ship_enabled', true) === false ? '' : `<label class="tile"><input type="rad
 <label class="check r-same" style="margin-top:12px"><input type="checkbox" id="r-same"${st.rSame ? ' checked' : ''}><span>收件人就是訂購人（用第 3 步「聯絡和付款」填的姓名和手機；取件時店員會看證件，姓名要和證件一樣）</span></label>
 <div class="row2 r-who"${st.rSame ? ' hidden' : ''} style="margin-top:8px"><div class="field"><label for="r-name">收件人姓名</label><input class="input" id="r-name" autocomplete="shipping name" maxlength="30"><span class="hint">要和證件上的一樣，取件時要給店員看證件</span></div>
 <div class="field"><label for="r-phone">收件人手機</label><input class="input" id="r-phone" type="tel" inputmode="tel" autocomplete="shipping tel" maxlength="16" placeholder="0912345678"></div></div>
-<div class="row2"><div class="field"><label for="r-store">7-11 門市店號</label><input class="input" id="r-store" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 個數字"><span class="hint">不知道店號可以到<a href="${e(C.storeLookupUrl)}" target="_blank" rel="noopener">門市查詢</a>找</span></div>
-<div class="field"><label for="r-store-name">門市名稱</label><input class="input" id="r-store-name" maxlength="40" autocomplete="off" placeholder="例如 政大門市"></div></div></div>`;
+<div class="field r-storef"><label for="r-store">7-11 門市店號</label><input class="input" id="r-store" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 個數字"><div class="store-info" id="r-store-info" hidden aria-live="polite"></div><span class="hint">只要填店號，門市名稱和地址會自動帶出來，請確認是你要取貨的那家。不知道店號可以到<a href="${e(C.storeLookupUrl)}" target="_blank" rel="noopener">門市查詢</a>找。</span></div>
+<div class="field" hidden><label for="r-store-name">門市名稱</label><input class="input" id="r-store-name" maxlength="40" autocomplete="off" placeholder="例如 指南門市"><span class="hint">門市資料暫時抓不到，請照門市查詢上的名稱填（不用加「7-11」）。</span></div></div>`;
       const rs = el.querySelector('#r-same');
       GS.livePhone(el.querySelector('#r-phone'), set('r-phone'));
-      GS.live(el.querySelector('#r-store'), GS.digitsCheck(6, '7-11 店號'), { format: (v) => v.normalize('NFKC').replace(/\s+/g, ''), onChange: set('r-store') });
       if (rs) rs.addEventListener('change', () => { st.rSame = rs.checked; el.querySelector('.r-who').hidden = st.rSame; if (!st.rSame) { const n = $('#r-name'); if (n) n.focus(); } save(); changed(false); });
       el.querySelectorAll('input[name=delivery]').forEach((r) => r.addEventListener('change', () => { st.delivery = r.value; blocks('delivery').forEach(R.delivery); blocks('members').forEach(R.members); GS.$$('.sidf').forEach((x) => { x.hidden = st.delivery !== 'pickup'; }); const em = $('#b-email'); if (em && em._live && em.value.trim()) em._live.run('sid'); mailSug(); changed(true); }));
       bindFields(el);
+      // 7-11 店號：等草稿的值放回去之後才建，這樣重畫時官方名稱也會跟著出來
+      const rst = el.querySelector('#r-store');
+      if (rst) { GS.liveStore(rst, el.querySelector('#r-store-info'), el.querySelector('#r-store-name'), set('r-store')); rst.addEventListener('focus', () => GS.stores.load()); }
     },
     contact(el) {
       el.innerHTML = `<div class="field"><label for="b-name">訂購人姓名</label><input class="input" id="b-name" autocomplete="name" maxlength="30"></div>
@@ -257,8 +261,10 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
         chk('r-name', () => true, ['請填收件人真實姓名', '']);
         lb('r-phone', '請填收件人手機');
       }
-      lb('r-store', '請填 7-11 門市店號');
-      chk('r-store-name', () => true, ['請填門市名稱', '']);
+      const rs = $('#r-store');
+      if (rs && !GS.stores.ready() && !GS.stores.failed() && GS.normStore(rs.value)) { GS.stores.load(); err(rs, '正在查門市資料，請等一下再按一次'); if (!first) first = rs; }
+      else lb('r-store', '請填 7-11 門市店號');
+      if (GS.stores.failed()) chk('r-store-name', () => true, ['請填門市名稱', '']);
     }
     if (want('contact')) {
       chk('b-name', (x) => x.length <= 30, ['請填訂購人姓名', '姓名太長了']);
@@ -275,6 +281,8 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
     return first;
   }
 
+  // 送出的門市名稱：清單上的官方名稱（資料庫那邊也會用清單的名稱）；清單抓不到時才用同學填的
+  const storeName = () => { const s = GS.stores.get(GS.normStore(fv('r-store'))); return s ? s.name : fv('r-store-name'); };
   function payload() {
     const ship = st.delivery === 'ship';
     return {
@@ -286,7 +294,7 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
         const m = memberUse() ? memberList()[i] : null;
         return m ? { member_sid: GS.normSid(m.sid), member_name: m.name.trim() } : {};
       }),
-      shipment: ship ? { recipient_name: st.rSame ? fv('b-name') : fv('r-name'), recipient_phone: GS.normPhone(st.rSame ? fv('b-phone') : fv('r-phone')), store_id: fv('r-store'), store_name: fv('r-store-name') } : null,
+      shipment: ship ? { recipient_name: st.rSame ? fv('b-name') : fv('r-name'), recipient_phone: GS.normPhone(st.rSame ? fv('b-phone') : fv('r-phone')), store_id: GS.normStore(fv('r-store')), store_name: storeName() } : null,
       ref: GS.ref || undefined,   // v8：從哪個連結進來（common.js 記在這台裝置 30 天）
     };
   }
@@ -338,6 +346,7 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
   }
 
   // ---------- 確認：摘要＋四項勾選＋送出 ----------
+  const storeAddr = (id) => { const s = GS.stores.get(id); if (!s || !s.addr) return ''; const n = GS.storeCheck(id).note; return `<br><span class="small muted sysf">${e(s.addr)}${n ? `（${e(n)}）` : ''}</span>`; };
   function confirmHtml(opts) {
     const p = payload(), x = estimate();
     const th = g('threshold', 300);
@@ -347,7 +356,7 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
 <dt>數量</dt><dd>${p.items.length} 條${x.nMem ? `（${e(GS.pn('member'))} ${x.nMem} 條）` : ''}${edit('qty', '數量')}</dd>
 ${pcValid() ? `<dt>會費名單比對</dt><dd>${memberResultHtml()}</dd>` : ''}
 <dt>預估金額</dt><dd><b class="num" style="font-size:20px">${GS.money(x.total)}</b>　<span class="small muted">${e(x.text)}</span></dd>
-<dt>怎麼拿</dt><dd>${p.delivery === 'ship' ? `7-11 寄送：${e(p.shipment.store_name)}（${e(p.shipment.store_id)}），收件人 ${e(p.shipment.recipient_name)}` : `到學生會辦公室領，${e(pickupT)}`}${edit('delivery', '領取方式')}</dd>
+<dt>怎麼拿</dt><dd>${p.delivery === 'ship' ? `7-11 寄送：<b class="sysf">${e(p.shipment.store_name)}</b>（${e(p.shipment.store_id)}）${storeAddr(p.shipment.store_id)}，收件人 ${e(p.shipment.recipient_name)}` : `到學生會辦公室領，${e(pickupT)}`}${edit('delivery', '領取方式')}</dd>
 <dt>付款</dt><dd>${p.payment_method === 'transfer' ? `轉帳，送出後 ${g('transfer_hold_days', 3)} 天內（帳號後五碼 ${e(p.payer_last5)}）` : cashSlot() ? `到${e(cashSlot().place)}付現金，<b>${e(slotText(cashSlot()))}</b>` : '到辦公室付現金，預購截止前付清'}${edit('pay', '付款')}</dd>
 <dt>訂購人</dt><dd>${e(p.buyer_name)}${edit('contact', '聯絡資料')}</dd>
 <dt>手機</dt><dd><b class="num sum-big">${e(GS.phoneShow(p.phone))}</b><br><span class="small muted">領取或寄送有狀況時會打這支，請再看一次有沒有打錯。</span></dd>

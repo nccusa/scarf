@@ -131,6 +131,82 @@
   };
   GS.phoneShow = (raw) => { const v = GS.normPhone(raw); return /^09\d{8}$/.test(v) ? `${v.slice(0, 4)} ${v.slice(4, 7)} ${v.slice(7)}` : String(raw || ''); };
 
+  // ---------- 7-11 門市清單（v10，12/13）----------
+  // assets/data/711.json：7-11 官方電子地圖的公開門市資料，12/13 全部用假資料試匯入交貨便實測過
+  // （{"v":版本,"s":{店號:[名稱,地址,0收／1收但有不營業日／2不收,不營業日]}}）
+  // 同學只填店號，名稱和地址由清單帶出（7-11 會核對店名和店號，名稱不能讓同學自己打）；
+  // 實測不收的門市擋下（店名看不出來的也有，一律照清單）；有不營業日的照收，提醒取貨時間
+  // 清單抓不到（網路問題）時改回讓同學自己填名稱，資料庫那邊還是會檢查
+  GS.STORES_V = '20261213b';
+  GS.STORE_ALT = { id: '113160', name: '指南門市' };   // 政大附近的校外門市（校內維德不收，建議改這家）
+  GS.STORE_CAMPUS = ['258777'];                         // 政大校內的門市（維德）
+  GS.stores = (() => {
+    const BASE = (() => { const s = document.currentScript; return s ? new URL('.', s.src).href : 'assets/'; })();
+    let data = null, failed = false, p = null;
+    const subs = [];
+    const api = {
+      load() {
+        if (data || failed) return Promise.resolve(data);
+        if (!p) {
+          p = fetch(BASE + 'data/711.json?v=' + GS.STORES_V).then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
+            .then((d) => { data = d && d.s ? d.s : null; if (!data) failed = true; })
+            .catch((e) => { console.warn('7-11 門市清單抓不到', e); failed = true; })
+            .then(() => { subs.splice(0).forEach((f) => { try { f(); } catch (x) { /* 欄位已經不在了 */ } }); return data; });
+        }
+        return p;
+      },
+      ready: () => !!data,
+      failed: () => failed,
+      onReady(f) { if (data || failed) f(); else subs.push(f); },   // 不會自己去抓：選了寄送才抓（檔案約 160 KB）
+      // 回傳 {id, name（含「門市」）, addr, level: ok|notice|block, closed（不營業日）} 或 null（查不到）；清單還沒載入回傳 undefined
+      get(id) {
+        if (!data) return undefined;
+        const r = data[id]; if (!r) return null;
+        return { id, name: r[0] + '門市', addr: r[1] || '', level: ['ok', 'notice', 'block'][r[2] || 0] || 'ok', closed: r[3] || '' };
+      },
+    };
+    return api;
+  })();
+  // 給 GS.live 用的檢查：先看是不是 6 個數字，再查清單
+  GS.storeCheck = (raw) => {
+    const c = GS.digitsCheck(6, '7-11 店號')(raw);
+    if (!c.ok) return c;
+    const s = GS.stores.get(c.v);
+    if (s === undefined) return GS.stores.failed() ? c : { ok: true, v: c.v, pending: true };
+    if (s === null) return { block: true, now: true, msg: `查不到 ${c.v} 這個店號。請用下面的「門市查詢」確認，店號是 6 個數字` };
+    if (s.level === 'block') {
+      const alt = GS.STORE_ALT, campus = GS.STORE_CAMPUS.includes(c.v);
+      return { block: true, now: true, store: s, msg: campus ? `${s.name}在校園內，收不到 7-11 店到店寄送，請改選校外的門市，例如${alt.name}（${alt.id}）` : `${s.name}收不到 7-11 店到店寄送，請改選其他門市`,
+        fix: campus ? alt.id : '', fixLabel: `改成${alt.name}` };
+    }
+    // 有不營業日的門市照收，只在下面的門市資料裡提醒（不用按確認）
+    const note = s.level === 'notice' && s.closed ? `這家${s.closed.replace(/\//g, '、')}，到貨可能慢一點，要在營業日去取` : '';
+    return { ok: true, v: c.v, store: s, note };
+  };
+  // 7-11 店號欄位：即時檢查＋下面顯示官方名稱和地址。info 是顯示名稱的元素；nameInp 是清單抓不到時讓同學自己填的名稱欄
+  GS.liveStore = (inp, info, nameInp, onChange) => {
+    if (!inp) return null;
+    const show = (c) => {
+      const s = c && c.store, v = GS.normStore(inp.value);
+      if (info) {
+        info.hidden = !(s && c.ok);
+        info.className = 'store-info' + (c.note ? ' note' : '');
+        info.innerHTML = s ? `<b>${GS.esc(s.name)}</b><span>${GS.esc(s.addr)}</span>${c.note ? `<em>${GS.esc(c.note)}</em>` : ''}` : '';
+      }
+      if (nameInp) {
+        const box = nameInp.closest('.field');
+        const manual = GS.stores.failed();
+        if (box) box.hidden = !manual;
+        if (GS.stores.ready()) nameInp.value = s && v === s.id ? s.name : '';
+      }
+    };
+    (inp.closest('.field') || inp.parentElement).classList.add('store-field');
+    const L = GS.live(inp, GS.storeCheck, { norm: GS.normStore, format: GS.normStore, onChange, paint: show });
+    if (!GS.stores.ready()) GS.stores.onReady(() => { if (GS.normStore(inp.value)) L.run('blur'); else show({}); });
+    return L;
+  };
+  GS.normStore = (v) => String(v || '').normalize('NFKC').replace(/\s+/g, '');
+
   // 回傳 {block, warn, msg, fix}；block 代表一定要改才能送出，warn 要改掉或按「沒錯，就是這個」
   // ctx.sid：同一張表單填的學號（已經檢查過格式），拿來比對學校信箱
   // 露天電影院 11/27–11/29 退信 21 封：gmail.con、gamil.com、nccu.g.edu.tw、g.ncc.edu.tw、g.nccu.wdu.tw、m2.nccu.edu.tw、g.nccu.tc.edu.tw、
@@ -205,16 +281,17 @@
     inp.setAttribute('aria-describedby', [tip.id].concat(desc).join(' '));
     const norm = opts.norm || ((v) => String(v || '').trim());
     let okv = null, seq = 0, cur = {};
-    const state = () => { const v = norm(inp.value); const c = v ? check(v) : {}; return c.warn && !c.block && okv === v ? { ok: true, v, confirmed: true } : c; };
+    const state = () => { const v = norm(inp.value); const c = v ? check(v) : {}; return c.warn && !c.block && okv === v ? { ...c, ok: true, v, warn: false, confirmed: true } : c; };
     const paint = (c) => {
       cur = c || {};
       const bad = !!(cur.block || cur.warn), v = norm(inp.value);
       box.classList.toggle('ok', !!cur.ok && !!v);
       box.classList.toggle('is-warn', !!cur.warn && !cur.block);
       if (bad) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid');
+      if (opts.paint) opts.paint(cur);
       if (!bad) { tip.hidden = true; tip.innerHTML = ''; return; }
       const btn = (k, t) => `<button type="button" class="linkbtn small" data-${k}>${GS.esc(t)}</button>`;
-      const acts = (cur.fix ? btn('fix', cur.fixLabel || '改成 ' + cur.fix) : '') + (cur.alt ? btn('alt', cur.alt.label) : '') + (cur.warn && !cur.block ? btn('ok', '沒錯，就是這個') : '');
+      const acts = (cur.fix ? btn('fix', cur.fixLabel || '改成 ' + cur.fix) : '') + (cur.alt ? btn('alt', cur.alt.label) : '') + (cur.warn && !cur.block ? btn('ok', cur.okLabel || '沒錯，就是這個') : '');
       const html = `<span>${GS.esc(cur.msg || '')}</span>${acts ? `<span class="ftip-act">${acts}</span>` : ''}`;
       tip.className = 'ftip ' + (cur.block ? 'bad' : 'warn');
       if (tip.innerHTML !== html) tip.innerHTML = html;   // 內容一樣就不重畫，不然按鈕會在按下去的瞬間被換掉
@@ -222,7 +299,7 @@
     };
     const run = async (when) => {
       const my = ++seq, v = norm(inp.value), c = state();
-      if (when === 'input' && tip.hidden && !c.ok && !(c.block && c.now)) { box.classList.remove('ok'); return; }
+      if (when === 'input' && tip.hidden && !c.ok && !c.now) { box.classList.remove('ok'); return; }
       if (when === 'blur' && !v) { if (tip.hidden || !cur.req) paint({}); return; }
       paint(c);
       if (c.unknown && GS.domainLive) {
