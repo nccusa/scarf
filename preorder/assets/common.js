@@ -305,10 +305,43 @@
     return location.origin + location.pathname + (q ? '?' + q : '');
   };
   GS.gaOff = () => { if (!GS._ga) { gaOff = true; GAQ.length = 0; } };
+  // ---------- Cookie 同意（12/13 會長：「加」；legal.md：「全部拒絕」「全部同意」一樣大）----------
+  // 沒按同意之前不載 Google 的程式（事件先排著，同意了才送；拒絕就丟掉）。選擇存在這台裝置 180 天，頁尾「Cookie 設定」可以改。
+  const CK = 'gs_consent_v1';
+  GS.consent = {
+    get() { try { const d = JSON.parse(localStorage.getItem(CK) || 'null'); return d && Date.now() - d.t < 180 * 864e5 ? d.v : null; } catch (x) { return null; } },
+    set(v) { try { localStorage.setItem(CK, JSON.stringify({ v, t: Date.now() })); } catch (x) { /* 無痕模式：這次有效 */ } GS._ck = v; },
+  };
+  GS.consentBar = (show) => {
+    let bar = document.getElementById('ckbar');
+    if (!show) { if (bar) bar.remove(); return; }
+    if (bar) return;
+    bar = document.createElement('div');
+    bar.id = 'ckbar'; bar.className = 'ckbar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Cookie 設定');
+    const more = document.getElementById('t-privacy') ? '<button type="button" class="linkbtn" data-ck="more">看個資告知</button>' : '';
+    bar.innerHTML = `<p>我們想用 Google Analytics 統計瀏覽人數和大家從哪個連結點進來，會在瀏覽器存 Cookie；不會送出你的姓名、手機、Email 或訂單編號。${more}</p>
+<div class="ck-acts"><button type="button" class="btn btn-ghost" data-ck="no">全部拒絕</button><button type="button" class="btn btn-ghost" data-ck="yes">全部同意</button></div>`;
+    bar.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-ck]'); if (!b) return;
+      const k = b.dataset.ck;
+      if (k === 'more') { if (GS.Info && GS.Info.openTerm) GS.Info.openTerm('t-privacy'); return; }
+      GS.consent.set(k); GS.consentBar(false);
+      if (k === 'yes' && GS._gaPending) loadGa(GS._gaPending);
+      if (k === 'no') { if (GS._ga && window.gtag) window['ga-disable-' + GS._ga] = true; GS.gaOff(); }
+    });
+    document.body.appendChild(bar);
+  };
   GS.ga = (raw) => {
     const id = String(raw || '').trim().toUpperCase();
     if (GS._ga || /\/admin\//.test(location.pathname)) return;
     if (!/^(G|GT|GTM)-[A-Z0-9]{4,15}$/.test(id) || (GS.api && GS.api.isTest)) { GS.gaOff(); return; }
+    const c = GS.consent.get();
+    if (c === 'no') { GS.gaOff(); return; }
+    if (c !== 'yes') { GS._gaPending = id; gaOff = false; GS.consentBar(true); return; }   // 先排著，同意了再送
+    loadGa(id);
+  };
+  function loadGa(id) {
+    if (GS._ga) return;
     GS._ga = id; GS._gaReady = false; gaOff = false;
     window.dataLayer = window.dataLayer || [];
     window.gtag = function () { window.dataLayer.push(arguments); };
@@ -322,7 +355,7 @@
     const sc = document.createElement('script'); sc.async = true; sc.src = src + encodeURIComponent(id);
     sc.onload = () => setTimeout(() => { GS._gaReady = true; GAQ.splice(0).forEach(([n, p]) => window.gtag('event', n, p)); }, 0);
     document.head.appendChild(sc);
-  };
+  }
   // 事件名稱和參數只放固定的代號、數字（不放同學填的任何內容）
   GS.track = (name, params) => {
     const p = params || {};
@@ -339,7 +372,7 @@
 
   GS.applyContent = (cat) => {
     const ct = (cat && cat.content) || {};
-    C.content = ct;
+    C.content = ct; GS.contentReady = true;
     if (cat) GS._cat = cat;
     ['product', 'seller', 'pending', 'survey', 'texts'].forEach((k) => { if (ct[k] && typeof ct[k] === 'object') Object.assign(C[k], ct[k]); });
     // 後台改過的價格叫法、價格區文字，馬上換到頁面上（data-pn：價格的叫法；data-tx：價格區和表單的文字）
@@ -352,6 +385,7 @@
     if (cat && cat.test_mode && GS.api && !GS.api.isTest) GS.trialStrip();
     GS.notice(ct.announcement);
     if (ct.ga4_id) GS.ga(ct.ga4_id); else GS.gaOff();
+    if (/[?&]ck=1(&|$)/.test(location.search)) GS.consentBar(true);   // 測試環境預覽 Cookie 橫幅用（不會載 GA）
     document.dispatchEvent(new CustomEvent('gs:content', { detail: cat }));
   };
   // 頁面最上方的公告（後台填了才出現）
@@ -448,11 +482,13 @@ ${mem ? `<li>${e(GS.pn('member'))} ${GS.money(cat ? cat.price_member : 340)}：�
     const s = C.seller, e = GS.esc, days = C.pending.retentionDays;
     return `
 <ul>
+<li>蒐集者：${e(s.name)}（這次預購的賣方）。</li>
 <li>用途：處理這次預購的訂單、會費優惠價確認、對帳、領取（可以掃學生證找訂單）和寄送、退款，以及這筆訂單的通知。</li>
-<li>資料：姓名、手機、Email、轉帳末五碼；選填的訂購人學號、繳會費同學學號和姓名（只存無法還原的雜湊值）；寄送時的收件人和門市；你是從哪個連結點進來的（例如 IG 或 LINE 的貼文，只用來統計宣傳效果）。</li>
-<li>保存：全部交貨和退款處理完${days ? ` ${e(days)} 天後` : '後'}刪除。資料放在 Supabase、Gmail 和 Cloudflare 的雲端服務，只有負責的幹部看得到；寄送資料會給 7-11 寄件，不會給廠商或其他人。</li>
-<li>你可以私訊 IG ${e(s.instagram)} 或寄信到 ${e(s.email)}，查詢、更正或刪除你的資料。必填的資料不填就沒辦法下單。</li>
-</ul>${C.content && C.content.ga4_id ? '<p>網站用 Google Analytics 統計瀏覽人數和大家從哪裡點進來，不會傳送你的姓名、手機、Email 或訂單編號。</p>' : ''}${C.content && C.content.privacy_extra ? GS.nl2p(C.content.privacy_extra) : ''}`;
+<li>資料：姓名、手機、Email、轉帳帳戶的帳號後五碼；選填的訂購人學號、繳會費同學學號和姓名（只存無法還原的雜湊值）；寄送時的收件人和門市；你是從哪個連結點進來的（例如 IG 或 LINE 的貼文，只用來統計宣傳效果）。</li>
+<li>保存：全部交貨和退款處理完${days ? ` ${e(days)} 天後` : '後'}刪除。資料放在 Supabase、Gmail 和 Cloudflare 的雲端服務（主機可能在臺灣以外），只有負責的幹部看得到；寄送資料會給 7-11 寄件，不會給廠商或其他人。</li>
+<li>你的權利：可以私訊 IG ${e(s.instagram)} 或寄信到 ${e(s.email)}，查詢或請求閱覽、請求製給複本、請求補充或更正、請求停止蒐集處理或利用、請求刪除你的資料（個人資料保護法第 3 條）。</li>
+<li>不提供的影響：必填的資料不填就沒辦法下單；選填的不填不影響下單。</li>
+</ul>${C.content && C.content.ga4_id ? '<p>你按「全部同意」之後，網站才用 Google Analytics 統計瀏覽人數和大家從哪裡點進來（會在瀏覽器存 Cookie），不會送出你的姓名、手機、Email 或訂單編號；按「全部拒絕」就不統計。想改的話按預購頁頁尾的「Cookie 設定」。</p>' : ''}${C.content && C.content.privacy_extra ? GS.nl2p(C.content.privacy_extra) : ''}`;
   };
 
   // 頁內確認視窗（預覽頁的框架會擋掉 confirm／alert）

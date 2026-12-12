@@ -1,5 +1,5 @@
 /* 我的訂單：一欄，最上面是大大的訂單編號和狀態，接著是付款或領取碼，再來是明細和收起來的須知 */
-.top{background:#fff;border-bottom:1px solid var(--hair)}
+.top{background:var(--white);border-bottom:1px solid var(--hair)}
 .top .in{max-width:var(--max);margin:0 auto;padding:0 var(--pad);height:60px;display:flex;align-items:center;gap:6px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-weight:700;font-size:15px;margin-right:auto}
 .brand img{height:26px;width:auto}
@@ -13,7 +13,7 @@
 .st{margin:0 0 16px}
 .st .pill{margin-right:8px}
 .pill{display:inline-flex;align-items:center;min-height:30px;padding:0 14px;border-radius:var(--pill);font-weight:700;font-size:14px;border:1.5px solid var(--navy);color:var(--navy)}
-.pill.paid,.pill.picked_up,.pill.shipped{background:var(--navy);color:#fff}
+.pill.paid,.pill.picked_up,.pill.shipped{background:var(--navy);color:var(--white)}
 .pill.cancelled,.pill.refunded,.pill.returned{border-color:var(--line);color:var(--muted)}
 /* v4：訂單進度（確認訂單 → 已付款 → 製作中 → 待取貨） */
 .track-wrap{margin-top:18px;padding:18px 0 4px;border-top:1px solid var(--line)}
@@ -22,27 +22,27 @@
 .track::before{right:12.5%;background:var(--line)}
 .track::after{width:calc(75% * var(--f, 0));background:var(--navy)}
 .track li{position:relative;z-index:1;display:grid;justify-items:center;gap:4px;text-align:center;min-width:0}
-.track .dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#fff;border:2px solid var(--line);color:#fff}
+.track .dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--white);border:2px solid var(--line);color:var(--white)}
 .track li.done .dot{background:var(--navy);border-color:var(--navy)}
-.track li.now .dot{border:3px solid var(--navy);box-shadow:inset 0 0 0 4px #fff;background:var(--navy)}
+.track li.now .dot{border:3px solid var(--navy);box-shadow:inset 0 0 0 4px var(--white);background:var(--navy)}
 .track .n{font-size:13.5px;font-weight:700;color:var(--muted);line-height:1.35;margin-top:4px}
 .track li.done .n,.track li.now .n{color:var(--ink)}
 .track .at{font-size:12px;color:var(--muted);line-height:1.35;font-variant-numeric:tabular-nums}
 .track-msg{margin:14px 0 0;font-size:14.5px;line-height:1.6}
 .note{background:var(--paper);border-radius:var(--r-ctl);padding:14px 16px;margin:0 0 16px;font-size:15px;line-height:1.7}
-.err.box{background:#FBF0EF;border-radius:var(--r-ctl);padding:12px 14px}
+.err.box{background:var(--err-tint);border-radius:var(--r-ctl);padding:12px 14px}
 .card{border:1px solid var(--line);border-radius:var(--r-card);padding:22px;margin:0 0 20px}
 .amount{font-size:40px;line-height:1;margin:10px 0 12px;letter-spacing:-.02em}
 .paygrid{display:grid;grid-template-columns:180px minmax(0,1fr);gap:20px;align-items:start;margin-top:14px}
 @media (max-width:560px){.paygrid{grid-template-columns:minmax(0,1fr)}.paygrid .qrbox{max-width:220px}}
-.qrbox{border:1px solid var(--hair);border-radius:12px;padding:8px;background:#fff}
+.qrbox{border:1px solid var(--hair);border-radius:12px;padding:8px;background:var(--white)}
 .qrbox svg{width:100%;height:auto}
 .paytable{width:100%;border-collapse:collapse;font-size:15px}
 .paytable th{text-align:left;font-weight:400;color:var(--muted);white-space:nowrap;padding:9px 12px 9px 0;border-top:1px solid var(--hair)}
 .paytable td{padding:9px 0;border-top:1px solid var(--hair);overflow-wrap:anywhere}
 .paytable tr:first-child th,.paytable tr:first-child td{border-top:0}
 .paytable td:last-child{text-align:right;width:64px}
-.cbtn{min-height:36px;padding:0 12px;border-radius:var(--pill);border:1px solid var(--line);background:#fff;font-weight:700;font-size:13px;cursor:pointer}
+.cbtn{min-height:36px;padding:0 12px;border-radius:var(--pill);border:1px solid var(--line);background:var(--white);font-weight:700;font-size:13px;cursor:pointer}
 .items{list-style:none;margin:10px 0 0;padding:0}
 .items li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--hair)}
 .items li:first-child{border-top:0}
@@ -57,3 +57,6 @@
 .olist a{display:flex;justify-content:space-between;gap:12px;padding:14px 0;border-top:1px solid var(--hair);color:var(--ink);text-decoration:none}
 .olist .r{text-align:right}
 @media print{.top,.foot,.teststrip,.no-print{display:none!important}.acc>.body{display:block}}
+
+/* 12/13 檢查回報：頂部「畢業領巾預購」連結太矮（A2） */
+.top .brand{min-height:44px}

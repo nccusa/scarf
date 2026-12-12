@@ -60,7 +60,7 @@
   // ---------- 各區塊 ----------
   const R = {
     qty(el) {
-      el.innerHTML = `<div class="qty-row"><div class="stepper" role="group" aria-label="數量"><button type="button" data-q="-1" aria-label="少一條">−</button><input class="qty-in" type="number" inputmode="numeric" min="1" max="${maxQty()}" value="${st.qty}" aria-label="條數"><button type="button" data-q="1" aria-label="多一條">＋</button></div></div>`;
+      el.innerHTML = `<div class="qty-row"><div class="stepper" role="group" aria-label="數量"><button type="button" data-q="-1" aria-label="少一條">−</button><input class="qty-in" type="number" inputmode="numeric" min="1" max="${maxQty()}" value="${st.qty}" aria-label="條數" autocomplete="off"><button type="button" data-q="1" aria-label="多一條">＋</button></div></div>`;
       el.querySelector('[data-q="-1"]').disabled = st.qty <= 1;
       el.querySelector('[data-q="1"]').disabled = st.qty >= maxQty();
       el.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => setQty(st.qty + Number(b.dataset.q))));
@@ -106,11 +106,11 @@ ${st.members.length < room ? `<button type="button" class="linkbtn small" data-a
 ${g('pickup_enabled', true) === false ? '' : `<label class="tile"><input type="radio" name="delivery" value="pickup"${st.delivery === 'pickup' ? ' checked' : ''}><span class="t">到學生會辦公室領</span><span class="p">免運費</span><span class="d">${e(pk)}</span></label>`}
 ${g('ship_enabled', true) === false ? '' : `<label class="tile"><input type="radio" name="delivery" value="ship"${st.delivery === 'ship' ? ' checked' : ''}><span class="t">7-11 店到店寄送</span><span class="p">＋${GS.money(fee)}</span><span class="d">${e(sp)}${spNote ? `<b class="d-warn">${e(spNote)}</b>` : ''}</span></label>`}</fieldset>
 <div class="shipbox"${st.delivery === 'ship' ? '' : ' hidden'}>
-<label class="check r-same" style="margin-top:12px"><input type="checkbox" id="r-same"${st.rSame ? ' checked' : ''}><span>收件人就是訂購人（用下面「聯絡資料」填的姓名和手機；取件時店員會看證件，姓名要和證件一樣）</span></label>
+<label class="check r-same" style="margin-top:12px"><input type="checkbox" id="r-same"${st.rSame ? ' checked' : ''}><span>收件人就是訂購人（用第 3 步「聯絡和付款」填的姓名和手機；取件時店員會看證件，姓名要和證件一樣）</span></label>
 <div class="row2 r-who"${st.rSame ? ' hidden' : ''} style="margin-top:8px"><div class="field"><label for="r-name">收件人姓名</label><input class="input" id="r-name" autocomplete="shipping name" maxlength="30"><span class="hint">要和證件上的一樣，取件時要給店員看證件</span></div>
 <div class="field"><label for="r-phone">收件人手機</label><input class="input" id="r-phone" type="tel" inputmode="tel" autocomplete="shipping tel" maxlength="16" placeholder="0912345678"></div></div>
-<div class="row2"><div class="field"><label for="r-store">7-11 門市店號</label><input class="input" id="r-store" inputmode="numeric" maxlength="6" placeholder="6 個數字"><span class="hint">不知道店號可以到<a href="${e(C.storeLookupUrl)}" target="_blank" rel="noopener">門市查詢</a>找</span></div>
-<div class="field"><label for="r-store-name">門市名稱</label><input class="input" id="r-store-name" maxlength="40" placeholder="例如 政大門市"></div></div></div>`;
+<div class="row2"><div class="field"><label for="r-store">7-11 門市店號</label><input class="input" id="r-store" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 個數字"><span class="hint">不知道店號可以到<a href="${e(C.storeLookupUrl)}" target="_blank" rel="noopener">門市查詢</a>找</span></div>
+<div class="field"><label for="r-store-name">門市名稱</label><input class="input" id="r-store-name" maxlength="40" autocomplete="off" placeholder="例如 政大門市"></div></div></div>`;
       const rs = el.querySelector('#r-same');
       GS.livePhone(el.querySelector('#r-phone'), set('r-phone'));
       GS.live(el.querySelector('#r-store'), GS.digitsCheck(6, '7-11 店號'), { format: (v) => v.normalize('NFKC').replace(/\s+/g, ''), onChange: set('r-store') });
@@ -411,6 +411,8 @@ ${p.buyer_sid ? `<dt>學號</dt><dd><b class="num sum-big">${e(p.buyer_sid)}</b>
   GS.Order = {
     get cat() { return cat; }, st, estimate, memberList, validate, payload, confirmHtml, submit, setQty, precheck, errCode,
     render(root) { Object.keys(R).forEach((k) => $$(`[data-block="${k}"]`, root).forEach(R[k])); },
+    // 公用電腦：清掉草稿和這台裝置記住的訂單連結
+    clearLocal() { try { localStorage.removeItem(DRAFT); localStorage.removeItem('gs_tokens'); } catch (x) { /* 無痕模式 */ } },
     onChange(fn) { subs.push(fn); },
     // 讀規則；回傳 catalog（讀不到時丟錯）
     init() {

@@ -60,7 +60,7 @@ html:has(.scanapp){height:100%;background:#0E1626}
 .cam.paused .sweep{animation-play-state:paused;opacity:.3}
 .cam .msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px;background:rgba(14,22,38,.9);color:var(--dim);font-size:15px}
 .cam .msg .i{width:28px;height:28px}
-.cam .pill{position:absolute;left:10px;bottom:10px;padding:4px 10px;border-radius:999px;background:rgba(14,22,38,.74);font-size:12.5px}
+.cam .pill{position:absolute;z-index:2;left:10px;bottom:10px;padding:4px 10px;border-radius:999px;background:rgba(14,22,38,.74);font-size:12.5px}
 .cam .torch{position:absolute;right:10px;bottom:10px}
 .camhold{position:absolute;inset:0;display:none;align-items:center;gap:10px;padding:8px 8px 8px 14px;background:rgba(14,22,38,.93);font-size:14px;color:var(--dim)}
 .camhold>.i{color:var(--hi);width:18px;height:18px}

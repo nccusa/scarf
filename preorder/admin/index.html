@@ -16,8 +16,8 @@
 <meta name="apple-mobile-web-app-title" content="領巾後台">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icons/admin-apple-180.png">
-<link rel="stylesheet" href="../assets/base.css?v=20261210h">
-<link rel="stylesheet" href="../assets/admin.css?v=20261210h">
+<link rel="stylesheet" href="../assets/base.css?v=20261213b">
+<link rel="stylesheet" href="../assets/admin.css?v=20261213b">
 </head>
 <body class="adm">
 <div class="login" id="login" hidden>
@@ -28,11 +28,12 @@
 </div>
 
 <div class="shell" id="shell" hidden>
+  <a class="skip" href="#main">跳到主要內容</a>
   <header class="bar">
     <a class="brand" href="./"><img src="../assets/sa-mark.svg" alt="" width="28" height="28"><span><span class="bn-long">畢業領巾預購・</span>後台</span></a>
     <span class="mode" id="mode" hidden></span>
     <span class="who" id="who"></span>
-    <a class="btn-s ghost" href="../index.html" target="_blank" rel="noopener"><span class="bn-long">看</span>預購頁</a>
+    <a class="btn-s ghost" href="../index.html" target="_blank" rel="noopener"><span><span class="bn-long">看</span>預購頁</span></a>
     <button type="button" class="btn-s ghost" id="logout">登出</button>
   </header>
   <nav class="side" id="nav" aria-label="後台功能"></nav>
@@ -45,14 +46,14 @@
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="../assets/config.js?v=20261210h"></script>
-<script src="../assets/common.js?v=20261210h"></script>
-<script src="../assets/api.js?v=20261210h"></script>
-<script src="../assets/info.js?v=20261210h"></script>
+<script src="../assets/config.js?v=20261213b"></script>
+<script src="../assets/common.js?v=20261213b"></script>
+<script src="../assets/api.js?v=20261213b"></script>
+<script src="../assets/info.js?v=20261213b"></script>
 <script src="../assets/vendor/supabase.js?v=2"></script>
-<script src="../assets/google-login.js?v=20261210h"></script>
-<script src="../assets/shared-login.js?v=20261210s1"></script>
-<script src="../assets/admin.js?v=20261210s1"></script>
+<script src="../assets/google-login.js?v=20261213b"></script>
+<script src="../assets/shared-login.js?v=20261213b"></script>
+<script src="../assets/admin.js?v=20261213b"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});</script>
 </body>
 </html>

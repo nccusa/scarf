@@ -26,13 +26,13 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="品牌藍底、白色刺繡的政大美式畢業領巾，掛在攝影棚裡的假人台上（示意圖）">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preload" href="assets/fonts/sans-400.woff2?v=27" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/fonts/sans-900.woff2?v=27" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/fonts/grot-800.woff2?v=27" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/sans-400.woff2?v=29" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/sans-900.woff2?v=29" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/grot-800.woff2?v=29" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/intro/hd/f000.webp?v=48x" as="fetch" crossorigin media="(min-aspect-ratio: 5/4)">
 <link rel="preload" href="assets/intro/m/hd/f000.webp?v=48x" as="fetch" crossorigin media="(max-aspect-ratio: 5/4)">
-<link rel="stylesheet" href="assets/base.css?v=20261210h">
-<link rel="stylesheet" href="assets/a.css?v=20261210h">
+<link rel="stylesheet" href="assets/base.css?v=20261213b">
+<link rel="stylesheet" href="assets/a.css?v=20261213b">
 </head>
 <body>
 <a class="skip" href="#order">跳到預購表單</a>
@@ -111,6 +111,8 @@
       </aside>
       <form class="form" id="form" novalidate>
         <p class="lede" id="closed" hidden></p>
+        <!-- 12/13：個資法第 8 條的告知要在填寫前看得到（legal.md），表單最上面放一句和連結，全文在「注意事項」 -->
+        <p class="small muted pdpa-top">下單會蒐集姓名、手機、Email 等資料，只用在這次預購。<button type="button" class="linkbtn" data-term="t-privacy">看個人資料蒐集告知</button></p>
         <section class="grp" aria-labelledby="g1"><h3 class="gh" id="g1"><span class="n">1</span>要幾條</h3><div data-block="qty"></div><div data-block="members"></div></section>
         <section class="grp" aria-labelledby="g2"><h3 class="gh" id="g2"><span class="n">2</span>怎麼拿到</h3><div data-block="delivery"></div></section>
         <section class="grp" aria-labelledby="g3"><h3 class="gh" id="g3"><span class="n">3</span>聯絡和付款</h3><div data-block="contact"></div><p class="sub">付款方式</p><div data-block="pay"></div></section>
@@ -120,6 +122,8 @@
         <p class="err" id="form-err" role="alert" hidden></p>
         <button class="btn btn-primary btn-block" id="go" type="submit">看訂單摘要</button>
         <p class="small muted after" id="mine"></p>
+        <!-- 12/13：草稿會在這台裝置存 24 小時（legal.md：公用電腦要能一鍵清除） -->
+        <p class="small muted after">在公用電腦上填？<button type="button" class="linkbtn" id="draft-clear">清除這台裝置上的填寫內容和訂單連結</button></p>
       </form>
     </div>
   </section>
@@ -143,13 +147,13 @@
   <div class="sheet-f"><div style="display:flex;gap:10px"><button type="button" class="btn btn-ghost" data-close>回去修改</button><button type="button" class="btn btn-primary" style="flex:1" id="send">送出訂單</button></div></div>
 </dialog>
 
-<script src="assets/config.js?v=20261210h"></script>
-<script src="assets/api.js?v=20261210h"></script>
-<script src="assets/common.js?v=20261210h"></script>
-<script src="assets/info.js?v=20261210h"></script>
-<script src="assets/core.js?v=20261210h"></script>
-<script src="assets/intro.js?v=20261210h"></script>
-<script src="assets/a.js?v=20261210h"></script>
+<script src="assets/config.js?v=20261213b"></script>
+<script src="assets/api.js?v=20261213b"></script>
+<script src="assets/common.js?v=20261213b"></script>
+<script src="assets/info.js?v=20261213b"></script>
+<script src="assets/core.js?v=20261213b"></script>
+<script src="assets/intro.js?v=20261213b"></script>
+<script src="assets/a.js?v=20261213b"></script>
 <script>GS.registerSW();</script>
 </body>
 </html>

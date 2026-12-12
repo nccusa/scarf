@@ -11,7 +11,7 @@ window.GS_CONFIG = {
   // 'supabase'：正式環境（要等會長同意、資料庫建好後才改）。
   backend: 'supabase',
   supabase: {
-    url: 'https://elcphnjrswnclggxjlbd.supabase.co',  // nccu-graduation-scarf
+    url: 'https://elcphnjrswnclggxjlbd.supabase.co',  // nccusa-prod（12/13 以前叫 nccu-graduation-scarf）
     anonKey: 'sb_publishable_kULscWLJwcFp4rNsN-0YVg_bp7OLCRK',  // Supabase 公開金鑰（本來就會出現在網頁上；真正的保護靠資料庫權限）
     orderFunction: 'https://elcphnjrswnclggxjlbd.supabase.co/functions/v1/gs-order',  // 建立訂單的 Edge Function（gs-order），它會先驗證 Turnstile
   },

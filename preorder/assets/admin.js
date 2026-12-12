@@ -238,7 +238,7 @@ ${ov.test_mode && can('admin') && ov.test_orders ? `<div class="cardx"><h3>試�
     const f = A.of;
     const chips = [['', '全部'], ['pending,reported', '待付款'], ['paid', '已付款'], ['picked_up', '已領取'], ['shipped', '已寄出'], ['cancelled', '已取消'], ['refunded', '已退款']];
     m.innerHTML = page('訂單', '點一列看明細、補登付款、改狀態或寫備註。', `${can('admin', 'finance') ? '<button type="button" class="btn-s ghost" id="od-csv">匯出名單</button>' : ''}${can('admin') ? '<button type="button" class="btn-s" id="od-gift">新增贈送訂單</button>' : ''}`) + `
-<div class="filters"><input class="input q" id="od-q" type="search" placeholder="訂單編號、姓名、手機、Email、末五碼、收件人、門市店號" value="${e(f.q)}" aria-label="搜尋訂單">
+<div class="filters"><input class="input q" id="od-q" type="search" placeholder="搜尋編號、姓名、手機、Email、末五碼…" value="${e(f.q)}" aria-label="搜尋訂單（訂單編號、姓名、手機、Email、末五碼、收件人、門市店號）">
 <select class="input" id="od-dl" style="width:auto" aria-label="領取方式"><option value="">全部領取方式</option><option value="pickup"${f.delivery === 'pickup' ? ' selected' : ''}>辦公室領取</option><option value="ship"${f.delivery === 'ship' ? ' selected' : ''}>7-11 寄送</option></select>
 <select class="input" id="od-mb" style="width:auto" aria-label="會費優惠價"><option value="any">會費優惠價：全部</option><option value="member"${f.member === 'member' ? ' selected' : ''}>有會費優惠價</option><option value="not_found"${f.member === 'not_found' ? ' selected' : ''}>會費名單比對不到或額度已用</option></select>
 <label class="small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="od-flag"${f.flag ? ' checked' : ''}>只看可疑訂單</label></div>
@@ -263,13 +263,13 @@ ${ov.test_mode && can('admin') && ov.test_orders ? `<div class="cardx"><h3>試�
     if (f.flag) p.flag = 'suspicious';
     const r = await call('gs_admin_list_orders', { p });
     const rows = r.rows.map((o) => `<tr class="click" data-no="${e(o.order_no)}" tabindex="0">
-<td><span class="mono">${e(o.order_no)}</span><span class="sub">${GS.dt(o.created_at)}</span></td>
+<td><span class="mono">${e(o.order_no)}</span><span class="sub">${GS.dt(o.created_at)}</span><span class="sub show-m">${o.delivery === 'ship' ? '寄送' : '領取'}・${o.payment_method === 'cash' ? '現金' : o.payment_method === 'transfer' ? '轉帳' : '免付款'}</span></td>
 <td>${e(o.buyer_name)}<span class="sub">${e(o.phone)}</span></td>
 <td class="r">${o.qty}<span class="sub">${o.members ? `會費優惠 ${o.members}` : ''}${o.member_issue ? '・待查' : ''}</span></td>
 <td class="r">${money(o.total)}<span class="sub">${o.paid_amount ? '已收 ' + money(o.paid_amount) : ''}</span></td>
-<td>${o.delivery === 'ship' ? '寄送' : '領取'}<span class="sub">${o.payment_method === 'cash' ? '現金' : o.payment_method === 'transfer' ? '轉帳 ' + e(o.payer_last5 || '') : '免付款'}</span></td>
+<td class="hide-m">${o.delivery === 'ship' ? '寄送' : '領取'}<span class="sub">${o.payment_method === 'cash' ? '現金' : o.payment_method === 'transfer' ? '轉帳 ' + e(o.payer_last5 || '') : '免付款'}</span></td>
 <td>${pill(o.status, o.status_label)}${o.is_gift ? ' ' + pill('test', '贈送') : ''}${o.is_test ? ' ' + pill('test', '測試') : ''}${o.has_note ? ' ' + pill('test', '有備註') : ''}${(o.flags || []).length ? `<span class="sub flag">可疑：${o.flags.map((x) => e(FLAG[x] || x)).join('、')}</span>` : ''}</td></tr>`).join('');
-    const html = r.rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>訂單</th><th>訂購人</th><th class="r">條數</th><th class="r">金額</th><th>方式</th><th>狀態</th></tr></thead><tbody>${rows}</tbody></table></div>
+    const html = r.rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>訂單</th><th>訂購人</th><th class="r">條數</th><th class="r">金額</th><th class="hide-m">方式</th><th>狀態</th></tr></thead><tbody>${rows}</tbody></table></div>
 <div class="more"><span class="small muted">共 ${r.total} 筆，顯示 ${Math.min(r.total, f.offset + r.rows.length)} 筆</span>${f.offset + r.rows.length < r.total ? '　<button type="button" class="btn-s quiet" id="od-more">再載 50 筆</button>' : ''}</div>`
       : '<p class="empty">沒有符合的訂單</p>';
     if (more) {
@@ -283,7 +283,23 @@ ${ov.test_mode && can('admin') && ov.test_orders ? `<div class="cardx"><h3>試�
     });
     const mb = $('#od-more'); if (mb) mb.addEventListener('click', () => { f.offset += 50; busy(mb, () => loadOrders(true)); });
   }
+  // 匯出前提醒：名單裡有個資（12/13 照 legal.md：下載前先提醒，結案後刪除）
+  function askPII(what) {
+    return new Promise((res) => {
+      const d = document.createElement('dialog');
+      d.className = 'ask';
+      d.innerHTML = `<form method="dialog"><p style="font-size:17px;line-height:1.6;font-weight:700">${e(what)}裡有個人資料</p>
+<p style="margin-top:8px;line-height:1.7">檔案裡有姓名、手機、Email、帳號後五碼、收件人和門市。只存在學生會的電腦或自己的裝置，不要轉傳、不要上傳到公開的地方；用完、活動結案後請刪掉。下載會記在操作紀錄。</p>
+<div class="row"><button type="button" class="btn btn-ghost" data-r="0">取消</button><button class="btn btn-primary" data-r="1">我知道了，下載</button></div></form>`;
+      document.body.appendChild(d);
+      d.querySelector('[data-r="0"]').addEventListener('click', () => { d.close(); d.remove(); res(false); });
+      d.querySelector('form').addEventListener('submit', (ev) => { ev.preventDefault(); d.close(); d.remove(); res(true); });
+      d.addEventListener('cancel', () => { d.remove(); res(false); });
+      d.showModal();
+    });
+  }
   async function exportOrders() {
+    if (!(await askPII('名單'))) return;
     const rows = await call('gs_admin_export', { p: { status: A.of.status } });
     const K = [['order_no', '訂單編號'], ['status', '狀態'], ['created_at', '下單時間'], ['buyer_name', '訂購人'], ['phone', '手機'], ['email', 'Email'], ['qty', '條數'], ['total', '金額'], ['paid_amount', '已收'], ['delivery', '領取方式'], ['payment_method', '付款方式'], ['payer_last5', '末五碼'], ['seq', '第幾條'], ['unit_price', '單價'], ['member', '會費優惠價'], ['recipient_name', '收件人'], ['recipient_phone', '收件人手機'], ['store_id', '門市店號'], ['store_name', '門市'], ['tracking_code', '貨運單號'], ['gift', '贈送'], ['note', '內部備註'], ['ref_source', '來源管道'], ['ref_medium', '來源形式'], ['ref_campaign', '來源活動'], ['ref_site', '來源網站']];
     csv(`畢業領巾預購名單_${toLocal(new Date().toISOString()).replace(/[-:T]/g, '')}.csv`, K.map((k) => k[1]), rows.map((r) => K.map(([k]) => (k === 'created_at' ? GS.dt(r[k]) : k === 'gift' ? (r[k] ? '是' : '') : r[k]))));
@@ -629,7 +645,8 @@ ${rows.length && !shipOk ? '<p class="small muted" style="margin-top:8px">要先
     });
     const stamp = toLocal(new Date().toISOString()).replace(/[-:T]/g, '');
     const dl = $('#sp-dl');
-    if (dl) dl.addEventListener('click', () => {
+    if (dl) dl.addEventListener('click', async () => {
+      if (!(await askPII('7-11 交貨便匯入檔'))) return;
       for (let i = 0; i < rows.length; i += 100) {
         const part = rows.slice(i, i + 100);
         const body = part.map((r) => ['', sh.name, sh.phone, sh.email, r.value, r.store_name, r.store_id, r.recipient_name, r.recipient_phone, r.recipient_email, sh.return_store_name || '', sh.return_store_id || '']);
@@ -900,7 +917,7 @@ ${field('c-ann', '公告（頁面最上方一列，留空就不顯示）', inp('
 <div class="cardx"><h3>賣方資訊（消保法第 18 條）</h3>${groupFields('seller', SF)}</div>
 <div class="cardx"><h3>預購規則裡待補的值</h3>${groupFields('pending', NF)}</div>
 <div class="cardx"><h3>調查數字</h3><div class="grid3">${[['responses', '問卷份數'], ['navyPct', '品牌藍 %'], ['whitePct', '白色刺繡 %'], ['circEnPct', '英文圓形校徽 %'], ['calliPct', '書法校名 %']].map(([k, n]) => field(`c-sv-${k}`, n, `<input class="input" id="c-sv-${k}" type="number" step="0.1" value="${e(g('survey', k))}" placeholder="${e(D.survey[k])}">`)).join('')}</div></div>
-<div class="cardx"><h3>常見問題</h3><p class="sub">${(ct.faq || []).length ? '目前用的是後台寫的版本。' : '目前用預設的 9 題（價格、門檻、日期會自動帶入）。要改的話先按「用預設內容開始編輯」，改完存檔後就固定成這裡的文字。'}</p>
+<div class="cardx"><h3>常見問題</h3><p class="sub">${(ct.faq || []).length ? '目前用的是後台寫的版本。' : `目前用預設的 ${GS.Info.faqDefaults(cat).length} 題（價格、門檻、日期會自動帶入）。要改的話先按「用預設內容開始編輯」，改完存檔後就固定成這裡的文字。`}</p>
 <div class="rows" id="c-faq"></div><div class="actrow"><button type="button" class="btn-s quiet" id="c-faq-add">加一題</button><button type="button" class="btn-s quiet" id="c-faq-def">用預設內容開始編輯</button>${(ct.faq || []).length ? '<button type="button" class="btn-s quiet" id="c-faq-clear">恢復預設</button>' : ''}</div></div>
 <div class="cardx"><h3>時程</h3><p class="sub">${(ct.timeline || []).length ? '目前用的是後台寫的版本。' : '目前依預購起訖和領取日自動產生。'}</p>
 <div class="rows" id="c-tl"></div><div class="actrow"><button type="button" class="btn-s quiet" id="c-tl-add">加一列</button>${(ct.timeline || []).length ? '<button type="button" class="btn-s quiet" id="c-tl-clear">恢復自動產生</button>' : ''}</div></div>
@@ -1027,7 +1044,7 @@ ${r.staff.map((x) => { const c = byId[x.user_id] || {}; return `<tr><td>${e(x.di
     const load = async () => {
       const p = { staff_only: val('lg-s') }; if (val('lg-e')) p.entity = val('lg-e'); if (val('lg-q')) p.q = val('lg-q');
       const rows = await call('gs_admin_audit', { p });
-      $('#lg-list').innerHTML = rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>時間</th><th>誰</th><th>做了什麼</th><th>原因</th></tr></thead><tbody>${rows.map((x) => `<tr><td style="white-space:nowrap">${GS.dt(x.at)}</td><td>${e(x.by)}</td><td>${e(x.action)}　<span class="mono">${e(x.entity_id || '')}</span><span class="sub">${e(x.new ? JSON.stringify(x.new).slice(0, 160) : '')}</span></td><td>${e(x.reason || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">沒有紀錄</p>';
+      $('#lg-list').innerHTML = rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>時間</th><th>誰</th><th>做了什麼</th><th>原因</th></tr></thead><tbody>${rows.map((x) => `<tr><td style="white-space:nowrap">${GS.dt(x.at)}</td><td style="white-space:nowrap">${e(x.by)}</td><td class="wide">${e(x.action)}　<span class="mono">${e(x.entity_id || '')}</span><span class="sub">${e(x.new ? JSON.stringify(x.new).slice(0, 160) : '')}</span></td><td>${e(x.reason || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">沒有紀錄</p>';
     };
     ['lg-e', 'lg-s'].forEach((id) => $('#' + id).addEventListener('change', load));
     let t; $('#lg-q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(load, 300); });
@@ -1124,7 +1141,7 @@ ${retry ? '<button type="button" class="btn-s ghost" id="ml-retry" style="margin
   (async () => {
     if (GS.api.isTest) { showLogin(); return; }
     if (!window.supabase || !C.supabase.url) { showLogin('還沒設定正式環境的連線（assets/config.js）'); return; }
-    // 和報帳系統、幹部入口共用登入狀態（說明見 assets/shared-login.js）
+    // 和報帳系統、幹部入口共用登入狀態（說明見 assets/shared-login.js；12/10 另一個對話加的，照搬）
     sb = window.supabase.createClient(C.supabase.url, C.supabase.anonKey, { auth: GS.sharedAuth || { persistSession: true, autoRefreshToken: true } });
     sb.auth.onAuthStateChange((ev, s) => { GS.api.setToken(s ? s.access_token : null); if (ev === 'SIGNED_OUT') showLogin(); });
     const { data } = await sb.auth.getSession();

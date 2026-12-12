@@ -11,6 +11,8 @@
     // 第一屏兩側的年份大字（1927／2027）：12/8 20:44 會長說拿掉，不再顯示（後台的 hero_mark 設定不再使用）
   };
   paint(); document.addEventListener('gs:content', paint);
+  // 後台內容一直讀不到（網路不通）時，5 秒後照預設值畫頁尾
+  setTimeout(() => { if (!GS.contentReady) { GS.contentReady = true; paint(); } }, 5000);
 
   // ---------- 開場：整面攝影棚，跟著捲動，領巾落到假人台上 ----------
   const hero = $('#hero'), pin = $('.pin'), bot = $('#botrow');
@@ -64,6 +66,16 @@
   });
   GS.Info.faq($('#faq'), null); GS.Info.timeline($('#timeline'), null); GS.Info.terms($('#terms'), null);
   O.loadTurnstile($('#captcha'));
+  // 頁尾「Cookie 設定」：重新選
+  $('#foot').addEventListener('click', (ev) => { if (ev.target.closest('[data-ck-open]')) GS.consentBar(true); });
+  // 公用電腦：清掉這台裝置記住的草稿和訂單連結（按兩次，避免誤按）
+  const dc = $('#draft-clear');
+  if (dc) dc.addEventListener('click', () => {
+    if (!dc.dataset.sure) { dc.dataset.sure = '1'; dc.textContent = '再按一次確定清除'; setTimeout(() => { delete dc.dataset.sure; dc.textContent = '清除這台裝置上的填寫內容和訂單連結'; }, 5000); return; }
+    O.clearLocal(); location.reload();
+  });
+  // 表單最上面「看個人資料蒐集告知」：打開注意事項裡那一節
+  GS.$$('.pdpa-top [data-term]').forEach((b) => b.addEventListener('click', (ev) => { ev.preventDefault(); GS.Info.openTerm(b.dataset.term); }));
   const mine = GS.knownTokens();
   $('#mine').innerHTML = mine.length ? `這台裝置下過訂單：<a href="order.html#t=${e(mine[0])}">看我的訂單</a>` : '';
 

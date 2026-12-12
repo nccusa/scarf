@@ -3,7 +3,7 @@
    往下是兩欄的下單區（左邊示意圖固定、右邊三步表單），再往下是全部收起來的須知。 */
 
 /* ---------- 海報 ---------- */
-.hero{position:relative;height:calc(100vh - var(--tp,0px));height:calc(100svh - var(--tp,0px));background:#fff}
+.hero{position:relative;height:calc(100vh - var(--tp,0px));height:calc(100svh - var(--tp,0px));background:var(--white)}
 .hero.playing{height:790vh}  /* 12/8 21:07 會長：轉慢一點 → 480vh；12/9 換成 214 格 → 720vh；12/9 03:50 播完多停一段（intro.js 的 HOLD 0.7）→ 790vh */
 @media (max-width:899px){.hero.playing{height:445vh}}  /* 390vh＋播完停 55vh（HOLD 0.55） */
 /* 12/9 12:30：播完的那一格用瀏覽器內建的吸附（快停下來時自然滑到最後一格），取代硬擋；.snap-end 的位置由 intro.js 算 */
@@ -20,11 +20,11 @@ html.snap-intro{scroll-snap-type:y proximity}
 .mid .bar{grid-column:1/-1;height:14px;background:var(--ink);max-width:300px}
 .sa-cap{display:flex;gap:10px;align-items:flex-start}
 .sa-cap img{height:30px;width:auto;flex:none}
-.stage{position:absolute;z-index:0;inset:0;pointer-events:none;background:#E9E7E3}
+.stage{position:absolute;z-index:0;inset:0;pointer-events:none;background:var(--stone)}
 .film{position:absolute;inset:0}
 .film canvas{position:absolute;inset:0;width:100%;height:100%}
 /* 攝影棚底部接到下面的白色頁面 */
-.pin::after{content:"";position:absolute;z-index:1;left:0;right:0;bottom:0;height:26%;background:linear-gradient(to bottom,rgba(255,255,255,0),rgba(255,255,255,.55) 55%,#fff);pointer-events:none}
+.pin::after{content:"";position:absolute;z-index:1;left:0;right:0;bottom:0;height:26%;background:linear-gradient(to bottom,rgba(255,255,255,0),rgba(255,255,255,.55) 55%,var(--white));pointer-events:none}
 .pin-in{z-index:2}
 /* 開場重播（播完才出現）：攝影棚右上角，白底小按鈕 */
 /* 往下滑提示和重播（12/8 22:21 會長：重播有點醜、要提示大家往下滑）：右邊中間的直排小字，沒有框；一開始是「往下滑」，播完換成「重播」 */
@@ -59,7 +59,7 @@ html.snap-intro{scroll-snap-type:y proximity}
 .m-terms span{display:inline-block}  /* 換行時整段一起換，不會讓「｜」落在行首 */  /* 12/9 手機第一屏：成團條件和領取時間 */
 .h-prog{display:none;max-width:22em}
 @media (max-width:899px),(max-aspect-ratio:13/10){
-  .hero{background:#fff}
+  .hero{background:var(--white)}
   .toprow{grid-template-columns:auto minmax(0,1fr) auto;gap:10px}
   .mid{display:none}
   .m-cap{display:flex!important}
@@ -70,7 +70,7 @@ html.snap-intro{scroll-snap-type:y proximity}
   .meta{display:none}
   .h-prog:not([hidden]){display:block}
   /* 攝影棚只佔上面，往下淡到白色，文字在白色上 */
-  .film{bottom:var(--fb,40%);-webkit-mask-image:linear-gradient(#000 74%,transparent);mask-image:linear-gradient(#000 74%,transparent)}
+  .film{bottom:var(--fb,40%);-webkit-mask-image:linear-gradient(var(--black) 74%,transparent);mask-image:linear-gradient(var(--black) 74%,transparent)}
   .pin::after{display:none}
   .stage{background:none}
 }
@@ -120,7 +120,7 @@ html.snap-intro{scroll-snap-type:y proximity}
 .grp{padding:26px 0;border-top:1px solid var(--line)}
 .grp:first-of-type{border-top:0;padding-top:0}
 .gh{display:flex;align-items:baseline;gap:12px;font-size:20px;font-weight:700;margin-bottom:16px}
-.gh .n{font:800 15px/1 var(--grot);display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;flex:none;transform:translateY(-2px)}
+.gh .n{font:800 15px/1 var(--grot);display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--white);flex:none;transform:translateY(-2px)}
 .grp .sub{font-weight:700;font-size:15px;margin:22px 0 10px}
 .qty-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:14px}
 .pay-total{padding:22px 0;border-top:14px solid var(--ink);margin-top:4px}
@@ -136,12 +136,12 @@ html.snap-intro{scroll-snap-type:y proximity}
 @media (max-width:899px){.know-grid{grid-template-columns:minmax(0,1fr);gap:8px}.know-grid .side{position:static}}
 
 /* ---------- 手機底部列 ---------- */
-.mbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px var(--pad) calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--hair);transform:translateY(110%);transition:transform var(--mid) var(--out)}
+.mbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px var(--pad) calc(10px + env(safe-area-inset-bottom));background:var(--white);border-top:1px solid var(--hair);transform:translateY(110%);transition:transform var(--mid) var(--out)}
 .mbar.show{transform:none}
 .mbar .amt{font:800 22px/1 var(--grot)}
 .mbar .small{display:block;margin-top:2px}
 .mbar #mb-more{min-height:44px;padding:0 18px}
-.mb-detail{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));z-index:49;background:#fff;border-top:1px solid var(--hair);padding:14px var(--pad) 12px;box-shadow:0 -10px 24px rgba(11,11,12,.06)}
+.mb-detail{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));z-index:49;background:var(--white);border-top:1px solid var(--hair);padding:14px var(--pad) 12px;box-shadow:0 -10px 24px rgba(11,11,12,.06)}
 .mb-detail ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14.5px}
 .mb-detail li{display:flex;justify-content:space-between;gap:12px}
 .mb-detail li.tot{font-weight:700;border-top:1px solid var(--line);padding-top:8px;margin-top:2px}
@@ -166,3 +166,11 @@ html.snap-intro{scroll-snap-type:y proximity}
 
 .mem-use small{white-space:nowrap;font-size:inherit;font-weight:400}
 .m-terms-d small{display:block;margin-left:0}
+
+/* 12/13 檢查回報 */
+.thumbs{overflow-y:hidden;scrollbar-width:none}
+.thumbs::-webkit-scrollbar{display:none}
+.cue,.replay{min-width:44px;min-height:44px}
+/* 手機底部固定的金額列不要蓋住用 Tab 走到的欄位（A4） */
+html{scroll-padding-bottom:96px}
+.pdpa-top{margin:0 0 16px}

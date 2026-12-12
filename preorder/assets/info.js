@@ -55,11 +55,11 @@
       const ov = C.content && C.content.timeline;
       if (ov && ov.length) { el.innerHTML = `<ol class="tl">${ov.map((x) => `<li><span class="w">${e(x.when)}</span><span>${e(x.what)}</span></li>`).join('')}</ol>`; return; }
       const rows = [];
-      const pv = (k) => (cat && cat.provisional && cat.provisional.includes(k) ? '<span class="tbd">（暫定）</span>' : '');
+      const pv = (k) => (cat && cat.provisional && cat.provisional.includes(k) ? '<span class="tbd nw">（暫定）</span>' : '');
       if (cat && cat.preorder_open_at) rows.push([GS.md(cat.preorder_open_at), '開放預購' + pv('preorder_open_at')]);
       if (cat && cat.preorder_close_at) rows.push([GS.md(cat.preorder_close_at), `${GS.time(cat.preorder_close_at)} 預購截止` + pv('preorder_close_at')]);
       rows.push(['截止後', `公布有沒有滿 ${v(cat, 'threshold', 300)} 條，滿了就向廠商下單`]);
-      rows.push(['到貨後', '寄出 7-11 寄送的訂單<span class="tbd">（時間暫定）</span>']);
+      rows.push(['到貨後', '寄出 7-11 寄送的訂單<span class="tbd nw">（時間暫定）</span>']);
       rows.push([cat ? GS.md(cat.pickup_from) + ' 起' : '開學後', '學生會辦公室開放領取' + pv('pickup_from')]);
       el.innerHTML = `<ol class="tl">${rows.map(([a, b]) => `<li><span class="w">${a}</span><span>${b}</span></li>`).join('')}</ol>`;
     },
@@ -83,11 +83,14 @@
     },
     privacy(el) { el.innerHTML = acc('t-privacy', '個人資料蒐集告知', '蒐集哪些資料、用在哪裡、存多久', GS.privacy()); },
     footer(el) {
+      // 12/13：後台的賣方資料讀到之前不畫，不然會先閃「代表人 待補」「電話 待補」
+      if (!GS.contentReady) return;
       const S = C.seller;
       el.innerHTML = `<div class="in">
 <div class="sa"><img src="assets/sa-mark.svg" alt="" width="34" height="34"><span><strong>${e(S.name)}</strong>（賣方）</span></div>
-<p>代表人 ${T(S.representative)}・地址 ${T(S.address, '會辦搬遷中，確定後公布')}・電話 ${T(S.phone)}<br>Email <a href="mailto:${e(S.email)}">${e(S.email)}</a>・IG <a href="${e(S.instagramUrl)}" target="_blank" rel="noopener">${e(S.instagram)}</a></p>
-<p>${C.content && C.content.image_disclosure ? e(C.content.image_disclosure) : '政大校徽和校名依學校授權使用；頁面上的領巾圖都是示意圖。'}</p>${C.content && C.content.footer_note ? `<p>${e(C.content.footer_note)}</p>` : ''}</div>`;
+<p>代表人 ${T(S.representative)}・地址 ${T(S.address, '會辦搬遷中，確定後公布')}・電話 ${T(S.phone)}</p>
+<p>Email <a href="mailto:${e(S.email)}">${e(S.email)}</a>・IG <a href="${e(S.instagramUrl)}" target="_blank" rel="noopener">${e(S.instagram)}</a></p>
+<p>${C.content && C.content.image_disclosure ? e(C.content.image_disclosure) : '政大校徽和校名依學校授權使用；頁面上的領巾圖都是示意圖。'}</p>${C.content && C.content.ga4_id ? '<p><button type="button" class="linkbtn" data-ck-open>Cookie 設定</button></p>' : ''}${C.content && C.content.footer_note ? `<p>${e(C.content.footer_note)}</p>` : ''}</div>`;
     },
     // 「預購須知・某一節」的連結：打開那一節並捲過去
     openTerm(id) {
