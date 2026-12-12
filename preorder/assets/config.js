@@ -96,5 +96,5 @@ window.GS_CONFIG = {
   // 7-11 門市查詢（同學找店號用）
   storeLookupUrl: 'https://emap.pcsc.com.tw/',
   // 12/13 會長：預購完成頁和我的訂單頁的「用 LINE 查訂單」按鈕連到學生會 LINE 官方帳號的 LIFF「我的訂單」（另一個對話做的 line/ 查單頁）。留空就不顯示那一塊
-  lineLiffUrl: 'https://liff.line.me/2013151780-R5stZ98e',
+  lineLiffUrl: 'https://liff.line.me/2013151780-R5stZ98e?bind=1',   // ?bind=1：查單頁直接進綁定（12/13 04:34 會長）
 };
