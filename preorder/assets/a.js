@@ -189,6 +189,8 @@
       go.disabled = true; go.textContent = '比對會費名單中…';
       try {
         const pc = await O.precheck();
+        // 12/14 03:45 會長：有填繳會費同學但沒有通過驗證 → 不開摘要（避免摘要先算預購價、或之後送出時變價），請他重新驗證
+        if (pc && pc.unverified && O.needsVerify()) { go.disabled = false; go.textContent = lab; O.needVerify('summary'); return; }
         // GA：會費名單比對結果（只送結果和人數，不送學號姓名）
         if (pc) GS.track('member_check', { result: pc.unverified ? 'unverified' : pc.limited ? 'limited' : pc.matched === pc.members ? 'all_matched' : pc.matched ? 'some_matched' : 'none_matched', members: pc.members || 0, matched: pc.matched || 0 });
       }

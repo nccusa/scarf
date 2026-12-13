@@ -32,9 +32,9 @@
   const memList = () => g('price_member', 340);
   const memPrice = () => (promoOk() && promoInfo().member_price != null ? promoInfo().member_price : memList());
   const memPromo = () => promoInfo().member_price != null && promoInfo().member_price < memList();   // 代碼也折會費優惠價
-  // 代碼到期：資料庫存「這一刻起失效」（例如 12/28 00:00），頁面寫前一分鐘（12/27 23:59）
-  const promoEnd = () => (promoInfo().until ? GS.dt(new Date(Date.parse(promoInfo().until) - 60000).toISOString()) : '');
-  const promoEndShort = () => { if (!promoInfo().until) return ''; const x = new Date(Date.parse(promoInfo().until) - 60000).toISOString(); return GS.md(x) + GS.time(x); };   // 12/27（日）23:59
+  // 代碼到期：資料庫存「這一刻起失效」（例如 12/28 00:00），00:00 一律寫成前一天 23:59（GS.endAt，12/14 會長）
+  const promoEnd = () => (promoInfo().until ? GS.dt(GS.endAt(promoInfo().until)) : '');
+  const promoEndShort = () => { if (!promoInfo().until) return ''; const x = GS.endAt(promoInfo().until); return GS.md(x) + GS.time(x); };   // 12/27（日）23:59
   const promoWhy = (r) => (r === 'expired' ? `這個代碼已經在 ${promoEnd()} 結束了` : r === 'off' ? '目前沒有優惠代碼活動' : '代碼不正確，請再確認一次');
   // 套用：資料庫驗過才算（網頁不知道代碼是什麼）。from＝哪裡套的（GA 用：field 欄位、link 私訊連結、popup 摘要前的視窗、stored 存著的）
   async function applyPromo(raw, from) {
@@ -102,7 +102,8 @@
     if (![...live.values()].some((v) => v.state === 'needcaptcha')) return;
     tsTimer = setInterval(() => {
       if (![...live.values()].some((v) => v.state === 'needcaptcha')) { clearInterval(tsTimer); return; }
-      if (tsToken || (window.turnstile && window.turnstile.getResponse())) { clearInterval(tsTimer); liveRetry(); }
+      const t = tsToken || (window.turnstile && window.turnstile.getResponse());
+      if (passOk() || (t && t !== tsUsed)) { clearInterval(tsTimer); liveRetry(); }
     }, 1000);
   }
   // 人機驗證完成（拿到新的驗證碼）：等著的那幾位接著比對
@@ -199,8 +200,8 @@
       while (st.members.length > Math.max(1, room)) { const m = st.members.pop(); if (m.sid.trim() || m.name.trim()) memStash.push(m); }
       while (memStash.length && st.members.length < room) st.members.push(memStash.pop());
       const info = GS.Info && GS.Info.memberInfo();
-      const save1 = genPrice() - memPrice();   // v12：照現在的價格算（沒代碼 440→390、有代碼 390→340，都是少 50）
-      const use = `<label class="check mem-use"><input type="checkbox" id="m-use"${st.memUse ? ' checked' : ''}><span><b>我有繳會費，要用${e(GS.pn('member'))}</b>${save1 > 0 ? `<small>（每條少 ${GS.money(save1)}）</small>` : ''}</span></label>`;
+      // 12/14 03:11 會長：不寫會費能少多少錢（不想讓大家拿會費去比差多少）
+      const use = `<label class="check mem-use"><input type="checkbox" id="m-use"${st.memUse ? ' checked' : ''}><span><b>我有繳會費，要用${e(GS.pn('member'))}</b></span></label>`;
       if (!st.memUse) {
         el.innerHTML = use;
         el.querySelector('#m-use').addEventListener('change', (ev) => { st.memUse = ev.target.checked; if (!st.memUse) clearAuto(); blocks('members').forEach(R.members); changed(true); if (st.memUse) { const n = $('#m-sid-0'); if (n) n.focus(); } });
@@ -209,7 +210,7 @@
       el.innerHTML = use + `<div class="mem"><p class="mem-h"><b>${e(GS.pn('member'))} ${mp}</b>　${e(GS.tx('formMember', cat))}</p>
 <p class="mem-elig small muted">${e(GS.tx('formMemberInfoLabel', cat))}${info ? e(info) : GS.pending(null, '哪一學期、在哪裡繳的會費，待公布')}${GS.tx('formMemberRule', cat) ? ' ' + e(GS.tx('formMemberRule', cat)) : ''}</p>
 ${st.members.map((m, i) => `<div class="row2 mem-row"><div class="field"><label for="m-sid-${i}">${i ? `第 ${i + 1} 位繳會費同學的學號` : '繳會費同學的學號'}</label><input class="input" id="m-sid-${i}" data-i="${i}" data-k="sid" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${e(m.sid)}"></div>
-<div class="field"><label for="m-name-${i}">繳會費同學的姓名</label><input class="input" id="m-name-${i}" data-i="${i}" data-k="name" maxlength="20" autocomplete="off" value="${e(m.name)}">${i ? `<button type="button" class="linkbtn small mem-del" data-del="${i}">拿掉這位</button>` : ''}</div>
+<div class="field"><div class="lab-row"><label for="m-name-${i}">繳會費同學的姓名</label>${i ? `<button type="button" class="linkbtn small mem-del" data-del="${i}">拿掉這位</button>` : ''}</div><input class="input" id="m-name-${i}" data-i="${i}" data-k="name" maxlength="20" autocomplete="off" value="${e(m.name)}"></div>
 <p class="mem-live small" id="m-live-${i}" aria-live="polite" hidden></p></div>`).join('')}
 ${st.members.length < room ? `<button type="button" class="linkbtn small" data-add>＋幫其他繳會費的同學一起買，再加一位</button>` : st.qty > memMax() && st.members.length >= memMax() ? `<p class="small muted mem-max">一筆最多填 ${memMax()} 位繳會費同學，其他同學請分開下單。</p>` : ''}</div>`;
       el.querySelector('#m-use').addEventListener('change', (ev) => { st.memUse = ev.target.checked; if (!st.memUse) clearAuto(); blocks('members').forEach(R.members); changed(true); });
@@ -506,22 +507,42 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
   // 12/14：驗證碼只能用一次，即時比對、看摘要、送出排隊拿（withCaptcha）；過期（停留超過 5 分鐘）會自動重新驗證
   const tsWanted = () => !!(C.turnstileSiteKey && C.backend === 'supabase');
   let tsToken = '';   // 驗證完成時 Turnstile 交給 gsTsOk 的驗證碼（一次只能用一次）
+  // 12/14 03:21 會長實測：送出時沒驗證（會費優惠價沒比對）→ 伺服器（gs-order 第 12 版）在驗證通過後發 60 分鐘的通行證，
+  // 之後的即時比對、看摘要、送出都用它，不用再點驗證框；驗證框也先收起來。舊版伺服器不發通行證時，照原本每次換新的驗證碼
+  let tsPass = '', tsPassExp = 0, tsUsed = '', tsEl = null;
+  const passOk = () => !!tsPass && Date.now() / 1000 < tsPassExp - 60;
+  const showCaptcha = (on) => { if (tsEl) tsEl.hidden = !on; };
   async function captchaToken(wait) {
     if (!tsWanted()) return '';
+    if (passOk()) return tsPass;
+    if (tsEl && tsEl.hidden) { showCaptcha(true); captchaReset(); }   // 通行證過期：驗證框拿出來重新驗證
     const end = Date.now() + (wait || 10000);
     while (Date.now() < end) {
+      if (passOk()) return tsPass;
       const t = tsToken || (window.turnstile ? window.turnstile.getResponse() : '');
-      if (t) return t;
+      if (t && t !== tsUsed) return t;
       await new Promise((r) => setTimeout(r, 250));
     }
     return '';
   }
   function captchaReset() { tsToken = ''; try { if (window.turnstile) window.turnstile.reset(); } catch (x) { /* 沒有載入 */ } }
+  function keepPass(r) {
+    const p = r && typeof r === 'object' ? r.ts_pass : '';
+    if (typeof p === 'string' && /^gsp1\.\d{10}\.[0-9a-f]{64}$/.test(p)) { tsPass = p; tsPassExp = Number(p.split('.')[1]); showCaptcha(false); }
+  }
   let tsLock = Promise.resolve();
   function withCaptcha(fn, wait) {
     const run = tsLock.then(async () => {
       const t = await captchaToken(wait);
-      try { return await fn(t); } finally { if (t) captchaReset(); }
+      const viaPass = !!t && t === tsPass;
+      let res;
+      try { res = await fn(t); return res; } finally {
+        if (t && !viaPass) { tsUsed = t; tsToken = ''; }
+        keepPass(res);
+        // 通行證失效（例如換了網路）：伺服器當成沒驗證 → 丟掉通行證，下次重新驗證
+        if (viaPass) { try { if (/"unverified":true|:"unverified"/.test(JSON.stringify(res || {}))) { tsPass = ''; tsPassExp = 0; } } catch (x) { /* 略過 */ } }
+        if (t && !passOk()) { showCaptcha(true); captchaReset(); }
+      }
     });
     tsLock = run.then(() => {}, () => {});
     return run;
@@ -529,8 +550,25 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
   // 驗證出錯：最多自動重試 3 次（12/14 會長：不要無限重來）；成功一次就歸零
   let tsErr = 0;
   window.gsTsOk = (t) => { tsErr = 0; if (typeof t === 'string') tsToken = t; liveRetry(); };
-  window.gsTsExpired = () => { captchaReset(); };
+  window.gsTsExpired = () => { if (!passOk()) captchaReset(); };
   window.gsTsError = () => { if (tsErr < 3) { tsErr += 1; setTimeout(captchaReset, 3000); } return true; };
+
+  // 12/14 03:45 會長：有填繳會費同學卻沒有通過驗證（通行證過期、換了網路）→ 不送出、不開摘要；關掉確認視窗、打開驗證框請他重新驗證
+  const needsVerify = () => tsWanted() && memberUse() && memberList().length > 0;
+  const tokenNow = () => { const t = tsToken || (window.turnstile ? window.turnstile.getResponse() : ''); return t && t !== tsUsed ? t : ''; };
+  function needVerify(kind) {
+    tsPass = ''; tsPassExp = 0; st.pc = null; st.pcKey = '';
+    const d = document.getElementById('confirm'); if (d && d.open) d.close();
+    showCaptcha(true); captchaReset();
+    const fe = $('#form-err');
+    if (fe) {
+      fe.textContent = (kind === 'send' ? '人機驗證已經過期，訂單還沒送出。' : '人機驗證還沒完成，所以還沒比對會費名單。')
+        + '請完成下面的人機驗證，再按一次「看訂單摘要」。驗證框一直出不來的話，可以取消勾選「我有繳會費」用預購價下單，再私訊學生會。';
+      fe.hidden = false;
+    }
+    const c = tsEl || $('#captcha'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    GS.track('member_check', { result: kind === 'send' ? 'need_captcha_send' : 'need_captcha' });
+  }
 
   // ---------- 看訂單摘要時的會費名單比對 ----------
   async function precheck() {
@@ -578,7 +616,7 @@ ${p.buyer_sid ? `<dt>學號</dt><dd><b class="num sum-big">${e(p.buyer_sid)}</b>
       `這是預購：滿 ${th} 條才製作，沒滿全額退款。辦公室領取${e(pickupT)}，寄送的${e(GS.Info ? GS.Info.shipText(cat) : '貨到後寄出')}。`,
       '領巾圖片是示意圖，結單前會公布廠商打樣的實物照片。',
       '預購截止、學生會向廠商下單後，到拿到領巾前不能取消；拿到後 7 天內可以不說明理由退貨。',
-      '我看過也同意<button type="button" class="linkbtn" data-term="t-group">預購須知</button>和<button type="button" class="linkbtn" data-term="t-privacy">個人資料蒐集告知</button>。',
+      '我看過也同意<button type="button" class="linkbtn" data-term="t-group">預購須知</button>和<span class="nw"><button type="button" class="linkbtn" data-term="t-privacy">個人資料蒐集告知</button>。</span>',
     ].map((t, i) => `<label class="check"><input type="checkbox" id="ck${i}"><span>${t}</span></label>`).join('')}</div>
 <p class="err" id="send-err" role="alert" hidden style="margin-top:10px"></p>`;
   }
@@ -590,6 +628,8 @@ ${p.buyer_sid ? `<dt>學號</dt><dd><b class="num sum-big">${e(p.buyer_sid)}</b>
     if (!$$('.checks input').every((c) => c.checked)) { er.textContent = '請先勾選上面四項，確認後才能送出。'; er.hidden = false; return; }
     sending = true; er.hidden = true;
     const label = btn.innerHTML; btn.disabled = true; btn.textContent = '送出中…';
+    const undo = () => { btn.disabled = false; btn.innerHTML = label; sending = false; };
+    if (needsVerify() && !passOk() && !tokenNow()) { undo(); needVerify('send'); return; }
     try {
       const p = payload(); p.agree_rules = true; p.agree_privacy = true;
       const r = await withCaptcha((t) => GS.api.createOrder(p, t));
@@ -601,6 +641,7 @@ ${p.buyer_sid ? `<dt>學號</dt><dd><b class="num sum-big">${e(p.buyer_sid)}</b>
         items: [{ item_name: '政大美式畢業領巾', quantity: x.qty }] });
       setTimeout(() => { location.href = 'order.html#t=' + r.lookup_token + '&new=1'; }, GS._ga ? 300 : 0);
     } catch (x) {
+      if (/人機驗證已經過期/.test(String((x && x.message) || ''))) { undo(); needVerify('send'); return; }   // 伺服器擋下（第 12 版 need_captcha）
       er.textContent = '抱歉，訂單沒有送出：' + (x && x.message ? x.message : '連線有問題') + '。你填的資料都還在，可以改好再送一次；一直不行的話請私訊學生會 IG。';
       GS.track('submit_error', { reason: GS.Order.errCode(x) });
       er.hidden = false; btn.disabled = false; btn.innerHTML = label; sending = false;
@@ -627,6 +668,7 @@ ${p.buyer_sid ? `<dt>學號</dt><dd><b class="num sum-big">${e(p.buyer_sid)}</b>
 
   GS.Order = {
     get cat() { return cat; }, st, estimate, memberList, validate, payload, confirmHtml, submit, setQty, precheck, errCode,
+    needsVerify, needVerify,   // 12/14 03:45
     promo, promoOk, applyPromo, clearPromo, genPrice, listPrice, memPrice, memList, memPromo, memberOn, promoEnd, normCode,   // v12
     render(root) { Object.keys(R).forEach((k) => $$(`[data-block="${k}"]`, root).forEach(R[k])); },
     // 公用電腦：清掉草稿和這台裝置記住的訂單連結
@@ -656,6 +698,7 @@ ${p.buyer_sid ? `<dt>學號</dt><dd><b class="num sum-big">${e(p.buyer_sid)}</b>
     },
     loadTurnstile(el) {
       if (!(C.turnstileSiteKey && C.backend === 'supabase') || !el) return;
+      tsEl = el;
       const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js'; s.async = true; document.head.appendChild(s);
       // 12/14：淺色（白底表單上不要黑框）；過期不自動換，交給 gsTsExpired 重新驗證；拿到新驗證碼時通知即時比對
       el.innerHTML = `<div class="cf-turnstile" data-sitekey="${e(C.turnstileSiteKey)}" data-language="zh-tw" data-theme="light" data-refresh-expired="manual" data-callback="gsTsOk" data-expired-callback="gsTsExpired" data-error-callback="gsTsError"></div>`;

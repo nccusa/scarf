@@ -219,3 +219,15 @@ html{scroll-padding-bottom:96px}
 .promo-ask{max-width:440px}
 .promo-ask .promo-row{margin:14px 0 6px}
 .promo-ask .row{margin-top:14px}
+/* 12/14 03:16 會長：繳會費同學那幾列排版跑掉 →「拿掉這位」放在姓名標題右邊（不再自己佔一大塊）、比對結果緊貼在那一位下面、每位之間一條細線 */
+.mem-elig{margin:0 0 14px}
+.mem .mem-row{column-gap:12px;row-gap:0}
+.mem .mem-row .field{margin-bottom:8px}
+.mem .mem-row+.mem-row{border-top:1px solid var(--hair);padding-top:14px;margin-top:6px}
+.mem .lab-row{display:flex;justify-content:space-between;align-items:center;gap:8px;height:21px}
+.mem .lab-row .mem-del{min-height:0;margin:-10px 0;padding:10px 0;line-height:1;font-size:13.5px;font-weight:400;white-space:nowrap}
+.mem .mem-live{margin:0 0 8px}
+.mem [data-add]{margin-top:4px}
+/* 12/14 03:18 會長：確認清單最後一項的文字比勾選框低 → 文字裡的「預購須知」「個人資料蒐集告知」按鈕照一般連結排，不撐高那一行 */
+.check .linkbtn{min-height:0;font:inherit;line-height:inherit;vertical-align:baseline}
+

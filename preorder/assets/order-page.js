@@ -142,7 +142,7 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
       return [g.length ? `${g.length} 條${e(GS.pn('general'))}從 ${GS.money(g[0].unit_price)} 變 ${GS.money(p.price)}` : '', m.length ? `${m.length} 條${e(GS.pn('member'))}從 ${GS.money(m[0].unit_price)} 變 ${GS.money(p.member_price)}` : ''].filter(Boolean).join('、');
     };
     if (o.promo && o.promo.can_apply) {
-      const end = o.promo.until ? GS.dt(new Date(Date.parse(o.promo.until) - 60000).toISOString()) : '';
+      const end = o.promo.until ? GS.dt(GS.endAt(o.promo.until)) : '';
       html += `
 <section class="card no-print" aria-labelledby="h-promo">
   <h2 class="h3" id="h-promo">補輸入優惠代碼</h2>
@@ -284,7 +284,7 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
         const r = await GS.api.applyPromo(token, code, true);
         GS.track('promo_apply', { result: r && r.ok ? 'ok' : (r && r.reason) || 'error', from: 'order_page' });
         if (r && r.ok) { render(r.order); const s0 = $('#h-pay'); if (s0) s0.scrollIntoView({ block: 'start' }); return; }
-        const end = o.promo.until ? GS.dt(new Date(Date.parse(o.promo.until) - 60000).toISOString()) : '';
+        const end = o.promo.until ? GS.dt(GS.endAt(o.promo.until)) : '';
         er.textContent = r && r.reason === 'expired' ? `這個代碼已經在 ${end} 結束了` : r && r.reason === 'off' ? '目前沒有優惠代碼活動' : '代碼不正確，請再確認一次';
         er.hidden = false;
       } catch (err) { er.textContent = err.message; er.hidden = false; }

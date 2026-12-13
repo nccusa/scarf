@@ -37,6 +37,8 @@
   GS.date = (d) => { if (!d) return ''; const p = parts(typeof d === 'string' && d.length === 10 ? d + 'T12:00:00+08:00' : d); return `${p.y} 年 ${p.m} 月 ${p.d} 日`; };
   GS.md = (d) => { if (!d) return ''; const p = parts(typeof d === 'string' && d.length === 10 ? d + 'T12:00:00+08:00' : d); return `${p.m}/${p.d}（${p.w}）`; };
   GS.time = (d) => { const p = parts(d); return `${p.hh}:${p.mm}`; };
+  // 12/14 會長：結束時間是 00:00 的（例如優惠代碼「12/28 00:00 起失效」），一律顯示成前一天 23:59，免得同學以為那天整天都能用
+  GS.endAt = (d) => { if (!d) return d; const t = Date.parse(d); if (!isFinite(t)) return d; const x = new Date(t).toISOString(); return GS.time(x) === '00:00' ? new Date(t - 60000).toISOString() : x; };
 
   // 台灣 Pay／TWQR 轉帳碼：帶入轉入銀行、帳號、金額，備註帶訂單編號後 6 碼。
   // 格式來自網友整理、露天電影院實測過帳號會帶入；金額和備註是否帶入依各銀行 App 而定（規格 T1 還沒測）。
@@ -510,7 +512,7 @@
     const tr = !cat || cat.transfer_enabled !== false, cash = !cat || cat.cash_enabled !== false;
     const noApp = '請用銀行或郵局帳戶轉帳，不要用街口、LINE Pay。';
     // v12（12/13 會長）：優惠代碼。預購價改代碼價；23:47 起會費優惠價也折（後台有填代碼會費價時）；下單後付款前也可以在「我的訂單」補輸入，已經轉帳的不退差額
-    const pr = cat && cat.promo, pEnd = pr && pr.until ? GS.dt(new Date(Date.parse(pr.until) - 60000).toISOString()) : '';
+    const pr = cat && cat.promo, pEnd = pr && pr.until ? GS.dt(GS.endAt(pr.until)) : '';
     const memP = mem && pr && pr.member_price != null && cat && pr.member_price < cat.price_member;
     const promoLine = pr && pr.set && pr.price != null ? `<li>優惠代碼${pEnd ? `（${pEnd} 前有效）` : ''}：${GS.pn('general')} ${GS.money(cat ? cat.price_general : pr.price)} 改成 ${GS.money(pr.price)}${memP ? `、${e(GS.pn('member'))} ${GS.money(cat.price_member)} 改成 ${GS.money(pr.member_price)}` : mem ? `；${e(GS.pn('member'))}不用代碼` : ''}。下單後、轉帳前也可以在「我的訂單」補輸入；<b>已經照原本金額轉帳的，不退差額</b>。</li>` : '';
     const payLine = tr && cash ? `送出後 ${hold} 天內轉帳到學生會郵局帳戶，或選一個時段到辦公室付現金。${noApp}期限內沒付款，訂單會取消。`

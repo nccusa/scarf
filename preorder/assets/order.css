@@ -48,6 +48,8 @@
 .items li:first-child{border-top:0}
 .items li.tot{border-top:1px solid var(--ink)}
 .items .why{display:block;font-size:13.5px;color:var(--muted)}
+.items li>.num{flex:none;white-space:nowrap}  /* 12/14 03:22 會長：有說明那條的金額被擠到右邊、超出線 → 金額不縮 */
+.items li>span:first-child{flex:1 1 auto;min-width:0}
 .sec{margin:0 0 26px}
 .pickup-code{display:grid;justify-items:center;gap:8px;text-align:center}
 .pickup-code .qrbox{width:220px}
