@@ -510,6 +510,7 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
   // 12/14 03:21 會長實測：送出時沒驗證（會費優惠價沒比對）→ 伺服器（gs-order 第 12 版）在驗證通過後發 60 分鐘的通行證，
   // 之後的即時比對、看摘要、送出都用它，不用再點驗證框；驗證框也先收起來。舊版伺服器不發通行證時，照原本每次換新的驗證碼
   let tsPass = '', tsPassExp = 0, tsUsed = '', tsEl = null;
+  let verifyTries = 0;   // 12/14 04:16 折衷：請他重新驗證過一次、還是過不了，就改用備援（摘要先以預購價計算、照收、人工確認）
   const passOk = () => !!tsPass && Date.now() / 1000 < tsPassExp - 60;
   const showCaptcha = (on) => { if (tsEl) tsEl.hidden = !on; };
   async function captchaToken(wait) {
@@ -528,7 +529,7 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
   function captchaReset() { tsToken = ''; try { if (window.turnstile) window.turnstile.reset(); } catch (x) { /* 沒有載入 */ } }
   function keepPass(r) {
     const p = r && typeof r === 'object' ? r.ts_pass : '';
-    if (typeof p === 'string' && /^gsp1\.\d{10}\.[0-9a-f]{64}$/.test(p)) { tsPass = p; tsPassExp = Number(p.split('.')[1]); showCaptcha(false); }
+    if (typeof p === 'string' && /^gsp1\.\d{10}\.[0-9a-f]{64}$/.test(p)) { tsPass = p; tsPassExp = Number(p.split('.')[1]); showCaptcha(false); verifyTries = 0; }
   }
   let tsLock = Promise.resolve();
   function withCaptcha(fn, wait) {
@@ -556,14 +557,17 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
   // 12/14 03:45 會長：有填繳會費同學卻沒有通過驗證（通行證過期、換了網路）→ 不送出、不開摘要；關掉確認視窗、打開驗證框請他重新驗證
   const needsVerify = () => tsWanted() && memberUse() && memberList().length > 0;
   const tokenNow = () => { const t = tsToken || (window.turnstile ? window.turnstile.getResponse() : ''); return t && t !== tsUsed ? t : ''; };
+  const canFallback = () => verifyTries >= 1 || tsErr >= 3;   // 請他重新驗證過一次，或驗證框一直出錯
+  const useFallback = () => { st.capFallback = true; };
   function needVerify(kind) {
-    tsPass = ''; tsPassExp = 0; st.pc = null; st.pcKey = '';
+    verifyTries += 1;
+    tsPass = ''; tsPassExp = 0; st.pc = null; st.pcKey = ''; st.capFallback = false;
     const d = document.getElementById('confirm'); if (d && d.open) d.close();
     showCaptcha(true); captchaReset();
     const fe = $('#form-err');
     if (fe) {
       fe.textContent = (kind === 'send' ? '人機驗證已經過期，訂單還沒送出。' : '人機驗證還沒完成，所以還沒比對會費名單。')
-        + '請完成下面的人機驗證，再按一次「看訂單摘要」。驗證框一直出不來的話，可以取消勾選「我有繳會費」用預購價下單，再私訊學生會。';
+        + '請完成下面的人機驗證，再按一次「看訂單摘要」。驗證框一直出不來或過不了的話，再按一次「看訂單摘要」也可以先以' + GS.pn('general') + '送出，之後私訊學生會人工確認。';
       fe.hidden = false;
     }
     const c = tsEl || $('#captcha'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -577,13 +581,13 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
     if (pcValid()) return st.pc;
     const key = pcKeyNow();
     const r = await withCaptcha((t) => GS.api.precheck(payload(), t));
-    st.pc = r; st.pcKey = key; changed(false);
+    st.pc = r; st.pcKey = key; st.capFallback = false; changed(false);
     return r;
   }
   function memberResultHtml() {
     if (!pcValid()) return '';
     const pc = st.pc, list = memberList(), gp = GS.money(genPrice());
-    if (pc.unverified) return `<p class="pc-note">人機驗證沒有通過，這次沒有比對會費名單，填的 ${list.length} 位都先以${GS.pn('general')} ${gp} 計算。可以關掉摘要重新整理再試；確定有繳會費的話，送出後私訊學生會，我們人工確認後幫你改。</p>`;
+    if (pc.unverified) return `<p class="pc-note">人機驗證過不了，這次沒有比對會費名單，填的 ${list.length} 位都先以${GS.pn('general')} ${gp} 計算。送出後請私訊學生會（IG ${e((C.seller && C.seller.instagram) || '@nccu_sa')}），我們人工確認後改成${e(GS.pn('member'))}。想現在就比對的話，關掉摘要、完成表單最下面的人機驗證，再按一次「看訂單摘要」。</p>`;
     const rows = pc.items.filter((it) => it.state !== 'none');
     if (!pc.reveal) return `<p class="pc-note">你填的 ${pc.members} 位繳會費同學裡，<b>${pc.matched} 位</b>符合${e(GS.pn('member'))}。${pc.limited ? '有幾位因為這個網路比對太多次，這次沒有比對，先以' + GS.pn('general') + '計算。' : ''}</p>`;
     return `<ul class="pc-list">${rows.map((it) => {
@@ -629,10 +633,13 @@ ${p.buyer_sid ? `<dt>學號</dt><dd><b class="num sum-big">${e(p.buyer_sid)}</b>
     sending = true; er.hidden = true;
     const label = btn.innerHTML; btn.disabled = true; btn.textContent = '送出中…';
     const undo = () => { btn.disabled = false; btn.innerHTML = label; sending = false; };
-    if (needsVerify() && !passOk() && !tokenNow()) { undo(); needVerify('send'); return; }
+    // 備援（12/14 04:16）：摘要已經寫「先以預購價計算」→ 照收、標記沒驗證；不然沒驗證就不送
+    const fb = !!(st.capFallback && pcValid() && st.pc && st.pc.unverified);
+    if (!fb && needsVerify() && !passOk() && !tokenNow()) { undo(); needVerify('send'); return; }
     try {
       const p = payload(); p.agree_rules = true; p.agree_privacy = true;
-      const r = await withCaptcha((t) => GS.api.createOrder(p, t));
+      if (fb) p.captcha_fallback = true;
+      const r = await withCaptcha((t) => GS.api.createOrder(p, t), fb ? 1500 : undefined);
       GS.rememberToken(r.lookup_token);
       try { localStorage.removeItem(DRAFT); } catch (x) { /* 無痕模式 */ }
       const x = estimate();
@@ -668,7 +675,7 @@ ${p.buyer_sid ? `<dt>學號</dt><dd><b class="num sum-big">${e(p.buyer_sid)}</b>
 
   GS.Order = {
     get cat() { return cat; }, st, estimate, memberList, validate, payload, confirmHtml, submit, setQty, precheck, errCode,
-    needsVerify, needVerify,   // 12/14 03:45
+    needsVerify, needVerify, canFallback, useFallback,   // 12/14 03:45、04:16
     promo, promoOk, applyPromo, clearPromo, genPrice, listPrice, memPrice, memList, memPromo, memberOn, promoEnd, normCode,   // v12
     render(root) { Object.keys(R).forEach((k) => $$(`[data-block="${k}"]`, root).forEach(R[k])); },
     // 公用電腦：清掉草稿和這台裝置記住的訂單連結

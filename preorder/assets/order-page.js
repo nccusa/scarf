@@ -83,7 +83,7 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
     const mn = GS.pn('member');
     return ({ matched: mn, used: '這個學號的會費優惠額度已經被別筆訂單用掉（可能是看摘要和送出之間被用掉），以' + GS.pn('general') + '計算。如果是本人，可以帶學生證到辦公室請財務把額度轉回來',
       not_found: '會費名單比對不到，以' + GS.pn('general') + '計算。確定有繳會費的話請私訊學生會，我們人工確認後幫你改', ship: '寄送訂單不適用' + mn + '（12/8 以前的規則）', manual: mn + '（學生會人工確認）',
-      unverified: '送出時人機驗證沒有通過，這次沒有比對會費名單，以' + GS.pn('general') + '計算。確定有繳會費的話請私訊學生會，我們人工確認後幫你改',
+      unverified: '人機驗證過不了，這次沒有比對會費名單，先以' + GS.pn('general') + '計算。確定有繳會費的話請私訊學生會，我們人工確認後改成' + GS.pn('member'),
       limited: '同一個網路一小時內比對太多次，這一位沒有比對，以' + GS.pn('general') + '計算。確定有繳會費的話請私訊學生會，我們人工確認後幫你改',
       transferred: '這個會費優惠額度已經轉給繳會費同學本人的訂單，這一條改以' + GS.pn('general') + '計算，差額在領取時補', none: '' })[it.member_check] || '';
   }

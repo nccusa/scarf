@@ -190,7 +190,11 @@
       try {
         const pc = await O.precheck();
         // 12/14 03:45 會長：有填繳會費同學但沒有通過驗證 → 不開摘要（避免摘要先算預購價、或之後送出時變價），請他重新驗證
-        if (pc && pc.unverified && O.needsVerify()) { go.disabled = false; go.textContent = lab; O.needVerify('summary'); return; }
+        // 04:16 折衷：請他重新驗證過一次還是過不了 → 摘要照樣打開，那幾位先以預購價計算（送出照收、後台人工確認）
+        if (pc && pc.unverified && O.needsVerify()) {
+          if (!O.canFallback()) { go.disabled = false; go.textContent = lab; O.needVerify('summary'); return; }
+          O.useFallback();
+        }
         // GA：會費名單比對結果（只送結果和人數，不送學號姓名）
         if (pc) GS.track('member_check', { result: pc.unverified ? 'unverified' : pc.limited ? 'limited' : pc.matched === pc.members ? 'all_matched' : pc.matched ? 'some_matched' : 'none_matched', members: pc.members || 0, matched: pc.matched || 0 });
       }
