@@ -110,6 +110,7 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
 <section class="card" aria-labelledby="h-pay">
   <h2 class="h3" id="h-pay">付款：轉帳</h2>
   <p class="amount num">${GS.money(pay.amount)}</p>
+  ${promoNote(o)}
   <p>請在 <strong>${GS.dt(o.payment_deadline)}</strong> 前轉帳，轉帳備註填 <strong class="num">${e(memo)}</strong>（訂單編號後 6 碼）。超過期限沒付款，訂單會自動取消。</p>
   ${o.is_test ? '<p class="note"><b>測試環境：</b>下面的帳號是假的，請勿轉帳。要看付款後的畫面，按頁面下方的「模擬付款」。</p>' : ''}
   <div class="paygrid">
@@ -131,6 +132,27 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
       <button class="btn btn-ghost" type="submit">更新末五碼</button>
     </form></div>
   </details>
+</section>`;
+    }
+    // v12（12/13 會長）：下單時沒輸入優惠代碼的，付款前可以在這裡補（要先勾「還沒照原本的金額轉帳」，已轉帳的不退差額）
+    // 23:47 起會費優惠價也綁代碼：寫出這筆訂單裡哪幾條會變便宜
+    const pmWhat = (x) => {
+      const its = x.items || [], p = x.promo;
+      const g = its.filter((i) => !i.is_member_price && i.unit_price > p.price), m = its.filter((i) => i.is_member_price && p.member_price != null && i.unit_price > p.member_price);
+      return [g.length ? `${g.length} 條${e(GS.pn('general'))}從 ${GS.money(g[0].unit_price)} 變 ${GS.money(p.price)}` : '', m.length ? `${m.length} 條${e(GS.pn('member'))}從 ${GS.money(m[0].unit_price)} 變 ${GS.money(p.member_price)}` : ''].filter(Boolean).join('、');
+    };
+    if (o.promo && o.promo.can_apply) {
+      const end = o.promo.until ? GS.dt(new Date(Date.parse(o.promo.until) - 60000).toISOString()) : '';
+      html += `
+<section class="card no-print" aria-labelledby="h-promo">
+  <h2 class="h3" id="h-promo">補輸入優惠代碼</h2>
+  <p>優惠代碼在學生會 IG 公布影片留言領取${end ? `，${e(end)} 前有效` : ''}。補上後，${pmWhat(o)}，這一頁的金額會跟著更新。</p>
+  <form id="pm" novalidate>
+    <div class="field"><label for="pm-code">優惠代碼</label><input class="input promo-in" id="pm-code" maxlength="30" autocapitalize="characters" autocomplete="off" spellcheck="false"></div>
+    <label class="check"><input type="checkbox" id="pm-ok"><span>我確認還沒有照原本的金額（${GS.money(o.balance)}）轉帳。<b>已經轉帳的不退差額。</b></span></label>
+    <p class="err" id="pm-err" role="alert" hidden></p>
+    <button class="btn btn-ghost" type="submit">套用代碼</button>
+  </form>
 </section>`;
     }
     // 付款（現金）：v4 同學選的時段，付款前可以改
@@ -240,8 +262,29 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
     document.title = `${o.order_no}｜我的訂單｜畢業領巾預購`;
   }
 
+  // 套用了優惠代碼：寫在金額下面；補代碼前確認信已經寄出的，提醒以這一頁的金額為準
+  function promoNote(o) {
+    const pr = o.promo; if (!pr || !pr.code) return '';
+    return `<p class="small promo-done">已套用優惠代碼 <b class="num">${e(pr.code)}</b>${pr.late && pr.total_before ? `（補代碼前 ${GS.money(pr.total_before)}）` : ''}。</p>`
+      + (pr.late && pr.mail_sent && ['pending', 'reported'].includes(o.status) ? `<p class="note"><b>確認信上的金額是補代碼前的 ${GS.money(pr.total_before)}，請忽略，以這一頁的金額為準。</b></p>` : '');
+  }
   function bind(o) {
     const token = o.lookup_token;
+    const pm = $('#pm');
+    if (pm) pm.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const er = $('#pm-err'), code = $('#pm-code').value; er.hidden = true;
+      if (!code.trim()) { er.textContent = '請輸入優惠代碼'; er.hidden = false; $('#pm-code').focus(); return; }
+      if (!$('#pm-ok').checked) { er.textContent = '請先勾選「我確認還沒有照原本的金額轉帳」'; er.hidden = false; return; }
+      try {
+        const r = await GS.api.applyPromo(token, code, true);
+        GS.track('promo_apply', { result: r && r.ok ? 'ok' : (r && r.reason) || 'error', from: 'order_page' });
+        if (r && r.ok) { render(r.order); const s0 = $('#h-pay'); if (s0) s0.scrollIntoView({ block: 'start' }); return; }
+        const end = o.promo.until ? GS.dt(new Date(Date.parse(o.promo.until) - 60000).toISOString()) : '';
+        er.textContent = r && r.reason === 'expired' ? `這個代碼已經在 ${end} 結束了` : r && r.reason === 'off' ? '目前沒有優惠代碼活動' : '代碼不正確，請再確認一次';
+        er.hidden = false;
+      } catch (err) { er.textContent = err.message; er.hidden = false; }
+    });
     $$('.copy').forEach((b) => b.addEventListener('click', () => GS.copy(b.dataset.copy, b)));
     const csf = $('#cs-form');
     if (csf) csf.addEventListener('submit', async (ev) => {

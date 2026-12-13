@@ -301,7 +301,7 @@ ${ov.test_mode && can('admin') && ov.test_orders ? `<div class="cardx"><h3>試�
   async function exportOrders() {
     if (!(await askPII('名單'))) return;
     const rows = await call('gs_admin_export', { p: { status: A.of.status } });
-    const K = [['order_no', '訂單編號'], ['status', '狀態'], ['created_at', '下單時間'], ['buyer_name', '訂購人'], ['phone', '手機'], ['email', 'Email'], ['qty', '條數'], ['total', '金額'], ['paid_amount', '已收'], ['delivery', '領取方式'], ['payment_method', '付款方式'], ['payer_last5', '末五碼'], ['seq', '第幾條'], ['unit_price', '單價'], ['member', '會費優惠價'], ['recipient_name', '收件人'], ['recipient_phone', '收件人手機'], ['store_id', '門市店號'], ['store_name', '門市'], ['tracking_code', '貨運單號'], ['gift', '贈送'], ['note', '內部備註'], ['ref_source', '來源管道'], ['ref_medium', '來源形式'], ['ref_campaign', '來源活動'], ['ref_site', '來源網站']];
+    const K = [['order_no', '訂單編號'], ['status', '狀態'], ['created_at', '下單時間'], ['buyer_name', '訂購人'], ['phone', '手機'], ['email', 'Email'], ['qty', '條數'], ['total', '金額'], ['paid_amount', '已收'], ['delivery', '領取方式'], ['payment_method', '付款方式'], ['payer_last5', '末五碼'], ['seq', '第幾條'], ['unit_price', '單價'], ['member', '會費優惠價'], ['recipient_name', '收件人'], ['recipient_phone', '收件人手機'], ['store_id', '門市店號'], ['store_name', '門市'], ['tracking_code', '貨運單號'], ['gift', '贈送'], ['note', '內部備註'], ['ref_source', '來源管道'], ['ref_medium', '來源形式'], ['ref_campaign', '來源活動'], ['ref_site', '來源網站'], ['promo_code', '優惠代碼'], ['promo_late', '補輸入代碼'], ['not_student', '不是在校生']];
     csv(`畢業領巾預購名單_${toLocal(new Date().toISOString()).replace(/[-:T]/g, '')}.csv`, K.map((k) => k[1]), rows.map((r) => K.map(([k]) => (k === 'created_at' ? GS.dt(r[k]) : k === 'gift' ? (r[k] ? '是' : '') : r[k]))));
     toast(`匯出 ${rows.length} 列（一條領巾一列）`);
   }
@@ -341,7 +341,8 @@ ${can('admin', 'finance') && nexts.length ? `<select class="input" id="o-next" s
 <button type="button" class="btn-s quiet" id="o-link">複製同學的訂單連結</button></div></div>
 <div class="dsec"><h4>訂購人</h4><dl class="kvs"><dt>姓名</dt><dd>${e(d.buyer_name)}</dd><dt>手機</dt><dd>${e(d.phone)}</dd><dt>Email</dt><dd>${e(d.email)}</dd>
 <dt>付款</dt><dd>${d.payment_method === 'cash' ? '現金' : d.payment_method === 'transfer' ? `轉帳・末五碼 ${e(d.payer_last5 || '沒填')}` : '免付款'}</dd><dt>下單</dt><dd>${GS.dt(d.created_at)}${d.captcha_ok === false ? '（沒通過人機驗證）' : ''}</dd>
-<dt>領取</dt><dd>${d.delivery === 'ship' ? '7-11 寄送' : '辦公室領取'}</dd><dt>來源</dt><dd>${e(refLabel(d.ref))}${d.ref && d.ref.campaign ? `<span class="muted">（活動 ${e(d.ref.campaign)}）</span>` : ''}</dd></dl>
+<dt>領取</dt><dd>${d.delivery === 'ship' ? '7-11 寄送' : '辦公室領取'}</dd><dt>來源</dt><dd>${e(refLabel(d.ref))}${d.ref && d.ref.campaign ? `<span class="muted">（活動 ${e(d.ref.campaign)}）</span>` : ''}</dd>
+${d.promo && d.promo.code ? `<dt>優惠代碼</dt><dd>${e(d.promo.code)}${d.promo.late ? `<span class="muted">（下單後補輸入，補之前應付 ${GS.money(d.promo.total_before)}；已轉帳的不退差額）</span>` : ''}</dd>` : ''}</dl>
 ${can('admin', 'finance') ? '<button type="button" class="linkbtn" id="o-edit">修改訂購人資料</button>' : ''}</div>
 <div class="dsec"><h4>每一條</h4><div class="tbl-wrap"><table class="tbl"><tbody>${(d.items_detail || []).map((it) => `<tr><td>第 ${it.seq} 條</td><td class="r">${money(it.unit_price)}</td><td>${e(MCHK[it.member_check] || '')}</td><td class="r">${can('admin', 'finance') && ['not_found', 'used', 'none'].includes(it.member_check) && !it.is_member_price && d.delivery === 'pickup' && ['pending', 'reported'].includes(d.status) && !d.paid_amount ? `<button type="button" class="linkbtn" data-mem="${it.seq}">改成會費優惠價</button>` : ''}</td></tr>`).join('')}</tbody></table></div></div>
 ${sh ? `<div class="dsec"><h4>寄送</h4><div class="grid2">
@@ -791,10 +792,12 @@ ${stg('producing', '製作中（已向廠商下單）', s.producing_at)}${stg('a
 <div class="grid2" style="margin-top:14px">${field('s-open', '開放預購（台北時間）', `<input class="input" id="s-open" type="datetime-local" value="${toLocal(s.preorder_open_at)}">`)}${field('s-close', '預購截止（台北時間）', `<input class="input" id="s-close" type="datetime-local" value="${toLocal(s.preorder_close_at)}">`)}</div>
 ${field('s-pm', '暫停接單時給同學看的說明', area('s-pm', s.pause_message, 'rows="2" maxlength="300" placeholder="例如：系統維護到晚上 8 點，已經下單的人可以照常查訂單"'))}</div>
 <div class="cardx"><h3>價格和數量</h3><div class="grid3">
-${field('s-pm1', '會費優惠價', `<input class="input" id="s-pm1" type="number" min="0" value="${s.price_member}">`)}${field('s-pg', '一般價（頁面上叫優惠價）', `<input class="input" id="s-pg" type="number" min="0" value="${s.price_general}">`)}${field('s-fee', '寄送運費（每筆）', `<input class="input" id="s-fee" type="number" min="0" value="${s.shipping_fee}">`)}
+${field('s-pm1', '會費優惠價', `<input class="input" id="s-pm1" type="number" min="0" value="${s.price_member}">`)}${field('s-pg', '預購價（沒有優惠代碼時）', `<input class="input" id="s-pg" type="number" min="0" value="${s.price_general}">`)}${field('s-fee', '寄送運費（每筆）', `<input class="input" id="s-fee" type="number" min="0" value="${s.shipping_fee}">`)}
 ${field('s-th', '成團門檻（條）', `<input class="input" id="s-th" type="number" min="0" value="${s.threshold}">`)}${field('s-max', '每筆最多幾條', `<input class="input" id="s-max" type="number" min="1" max="200" placeholder="不限" value="${s.max_qty_per_order == null ? '' : s.max_qty_per_order}">`, '空白＝不限（系統另有每筆 200 條的保險上限）')}</div>
 ${sw('s-mem', s.member_price_enabled, '提供會費優惠價', '關掉後下單頁不顯示繳會費同學的學號欄位，全部一般價')}${sw('s-prog', s.show_progress, '在預購頁公開成團進度', '顯示目前已付款的條數')}
 ${field('s-ppct', '付款條數到門檻的幾 % 才顯示進度條', `<input class="input" id="s-ppct" type="number" min="0" max="100" value="${s.progress_min_pct}">`, '開賣第一天的「0／300」反而讓人猶豫；0＝一開始就顯示')}</div>
+<div class="cardx"><h3>優惠代碼</h3><p class="sub">同學輸入代碼後，預購價改用「代碼價」、會費優惠價改用「代碼會費價」（代碼會費價空白＝會費優惠價不受代碼影響）。代碼空白＝不用代碼。下單後、轉帳前也可以在「我的訂單」補輸入（已轉帳的不退差額）。</p><div class="grid3">
+${field('s-pc', '代碼', `<input class="input" id="s-pc" maxlength="30" autocapitalize="characters" spellcheck="false" value="${GS.esc(s.promo_code || '')}" placeholder="例如 NCCUSA27">`, '英文字母、數字、- 和 _；大小寫、空白、全形都會自動整理')}${field('s-pp', '代碼價（預購價）', `<input class="input" id="s-pp" type="number" min="0" value="${s.promo_price == null ? '' : s.promo_price}">`)}${field('s-pmp', '代碼會費價', `<input class="input" id="s-pmp" type="number" min="0" value="${s.promo_member_price == null ? '' : s.promo_member_price}">`, '例如 390 → 340；空白＝不折')}${field('s-pu', '代碼失效時間（台北時間）', `<input class="input" id="s-pu" type="datetime-local" value="${toLocal(s.promo_until)}">`, '這一刻起不能用，例如填 12/28 00:00＝用到 12/27 23:59；空白＝不限')}</div></div>
 <div class="cardx"><h3>會費名單比對</h3><p class="sub">同學按「看訂單摘要」時，伺服器先比對會費名單（要過人機驗證），回傳只說符合或不符合。學號和姓名都對得上就是會費優惠價，領取時不用看學生證。</p><div class="grid3">
 ${field('s-mmax', '一筆最多填幾位繳會費同學', `<input class="input" id="s-mmax" type="number" min="1" max="50" value="${s.max_members_per_order}">`)}${field('s-mph', '同一網路每小時最多比對幾位', `<input class="input" id="s-mph" type="number" min="1" max="200" value="${s.member_check_per_hour}">`, '學校 Wi-Fi 很多人共用一個對外網路；開賣當天如果有人被擋，可以調高')}</div>
 ${sw('s-mrev', s.member_check_reveal, '逐位顯示誰符合', '關掉＝只說「幾位符合」，不說是誰（比較保護隱私，但打錯字的人不知道是誰錯）')}${sw('s-mcap', s.member_check_need_captcha, '沒通過人機驗證就不比對', '建議開著；Turnstile 還沒設定前，正式模式的會費優惠價都會比對不到')}</div>
@@ -829,6 +832,7 @@ ${s.test_mode && ov.test_orders ? `<button type="button" class="btn-s danger" id
       const want = {
         sales_state: ($('input[name=ss]:checked') || {}).value, preorder_open_at: fromLocal(val('s-open')), preorder_close_at: fromLocal(val('s-close')), pause_message: val('s-pm'),
         price_member: n('s-pm1'), price_general: n('s-pg'), shipping_fee: n('s-fee'), threshold: n('s-th'), max_qty_per_order: val('s-max') === '' ? null : n('s-max'),
+        promo_code: val('s-pc').normalize('NFKC').replace(/\s+/g, '').toUpperCase(), promo_price: val('s-pp') === '' ? '' : n('s-pp'), promo_member_price: val('s-pmp') === '' ? '' : n('s-pmp'), promo_until: fromLocal(val('s-pu')),   // v12
         member_price_enabled: val('s-mem'), show_progress: val('s-prog'), pickup_enabled: val('s-pick'), ship_enabled: val('s-ship'), transfer_enabled: val('s-tr'), cash_enabled: val('s-cash'),
         transfer_hold_days: n('s-hold'), confirm_workdays: n('s-cw'), auto_cancel_grace_hours: n('s-grace'), auto_cancel: val('s-ac'), report_sets_reported: val('s-rep'),
         order_ip_limit_per_hour: n('s-ip1'), order_ip_limit_unverified: n('s-ip2'), test_mode: val('s-test'),
@@ -839,7 +843,7 @@ ${s.test_mode && ov.test_orders ? `<button type="button" class="btn-s danger" id
       const p = {};
       Object.keys(want).forEach((k) => {
         const a = want[k], b = s[k];
-        const same = k.endsWith('_at') ? (a ? new Date(a).getTime() : null) === (b ? new Date(b).getTime() : null) : JSON.stringify(a) === JSON.stringify(b == null ? '' : b) || (Array.isArray(a) && JSON.stringify([...a].sort()) === JSON.stringify([...(b || [])].sort()));
+        const same = k.endsWith('_at') || k === 'promo_until' ? (a ? new Date(a).getTime() : null) === (b ? new Date(b).getTime() : null) : JSON.stringify(a) === JSON.stringify(b == null ? '' : b) || (Array.isArray(a) && JSON.stringify([...a].sort()) === JSON.stringify([...(b || [])].sort()));
         if (!same) p[k] = a;
       });
       if (!Object.keys(p).length) { $('#s-msg').textContent = '沒有改動'; return; }

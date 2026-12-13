@@ -3,6 +3,13 @@
   const C = window.GS_CONFIG, GS = window.GS, $ = GS.$, O = GS.Order, e = GS.esc;
   GS.$$('[data-pn]').forEach((x) => { x.textContent = GS.pn(x.dataset.pn); });
   GS.reveal(); GS.testPill('A'); GS.inAppHint();
+  // 試作頁：「說明」裡多一個按鈕，看開賣前倒數
+  if (GS.api.isTest) {
+    const acts = $('.teststrip .acts');
+    if (acts) {
+      acts.insertAdjacentHTML('beforeend', '<a class="linkbtn" href="?preview=countdown" style="display:inline-flex;align-items:center">看開賣前倒數</a>');
+    }
+  }
   // 會跟著後台內容更新的部分
   const paint = () => {
     GS.Info.footer($('#foot')); GS.Info.specs($('#specs'));
@@ -34,6 +41,62 @@
   }));
   $('#cta2').addEventListener('click', () => { GS.Intro.markSeen(); GS.track('cta_click', { where: 'gallery' }); });
 
+  // ---------- 價格：套用優惠代碼時，原價劃掉、數字往下跳到代碼價（v12，12/13 會長）----------
+  // 23:47 起會費優惠價也一起切換；12/14 00:00 會長：試過轉盤數字、散開線條、上方提示條，太醜，維持原本這個動畫
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function tween(el, from, to, ms) {
+    const t0 = performance.now();
+    const step = (t) => { const p = Math.min(1, (t - t0) / ms), k = 1 - Math.pow(1 - p, 3); el.textContent = GS.money(Math.round(from + (to - from) * k)); if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+  function paintOne(sel, lp, np, on, anim) {
+    const el = $(sel); if (!el) return;
+    if (!on || np >= lp) { el.classList.remove('has-promo', 'promo-anim'); el.textContent = GS.money(lp); return; }
+    el.classList.add('has-promo');
+    el.innerHTML = `<s class="was">${GS.money(lp)}</s><span class="now">${GS.money(np)}</span>`;
+    if (anim && !calm()) {
+      el.classList.remove('promo-anim'); void el.offsetWidth; el.classList.add('promo-anim');
+      const now = el.querySelector('.now'); now.textContent = GS.money(lp);
+      setTimeout(() => tween(now, lp, np, 900), 450);
+    }
+  }
+  function paintGen(anim) {
+    const on = O.promoOk();
+    ['#m-gen', '#mp-gen', '#pp-gen'].forEach((k) => paintOne(k, O.listPrice(), O.genPrice(), on, anim));
+    ['#m-mem', '#mp-mem', '#pp-mem'].forEach((k) => paintOne(k, O.memList(), O.memPrice(), on && O.memPromo(), anim));
+    fit();
+  }
+  document.addEventListener('gs:promo', (ev) => paintGen(!!(ev.detail && ev.detail.on)));
+  // 按「看訂單摘要」時，還沒套代碼、而且有幾條是預購價：跳出視窗，可以輸入代碼或「忍痛放棄」（12/13 范魁）
+  function promoAsk() {
+    return new Promise((res) => {
+      const cat = O.cat, gp = GS.money(O.listPrice()), pp = GS.money(cat.promo.price), x = O.estimate(), n = x.nGen, nm = O.memPromo() ? x.nMem : 0;
+      const parts = [n ? `${n} 條${e(GS.pn('general'))}從 ${gp} 變 <b>${pp}</b>` : '', nm ? `${nm} 條${e(GS.pn('member'))}從 ${GS.money(O.memList())} 變 <b>${GS.money(cat.promo.member_price)}</b>` : ''].filter(Boolean);
+      const save = n * (O.listPrice() - cat.promo.price) + nm * (O.memList() - (cat.promo.member_price || 0));
+      const d = document.createElement('dialog'); d.className = 'ask promo-ask';
+      d.innerHTML = `<h3 class="h3">有優惠代碼嗎？</h3>
+<p>在學生會 IG 公布影片留言就領得到（${e(O.promoEnd())} 前有效）。輸入後，${parts.join('、')}，這筆一共少 <b>${GS.money(save)}</b>。</p>
+<div class="promo-row"><input class="input promo-in" id="ask-code" maxlength="30" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="優惠代碼" value="${e(O.promo.code)}"><button type="button" class="btn btn-primary" data-r="apply">套用</button></div>
+<p class="err" id="ask-err" role="alert" hidden></p>
+<div class="row"><button type="button" class="btn btn-ghost" data-r="skip">忍痛放棄，用 ${GS.money(x.total)} 結帳</button></div>`;
+      document.body.appendChild(d);
+      const inp = d.querySelector('#ask-code'), er = d.querySelector('#ask-err'), ap = d.querySelector('[data-r=apply]');
+      const done = (v) => { d.close(); d.remove(); res(v); };
+      const go = async () => {
+        ap.disabled = true; ap.textContent = '確認中…';
+        const ok = await O.applyPromo(inp.value, 'popup');
+        ap.disabled = false; ap.textContent = '套用';
+        if (ok) done('ok'); else { er.textContent = O.promo.err || '代碼不正確，請再確認一次'; er.hidden = false; inp.focus(); }
+      };
+      ap.addEventListener('click', go);
+      inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); go(); } });
+      inp.addEventListener('input', () => { er.hidden = true; });
+      d.querySelector('[data-r=skip]').addEventListener('click', () => { O.promo.skip = true; GS.track('promo_skip', { qty: n }); done('skip'); });
+      d.addEventListener('cancel', () => { d.remove(); res('cancel'); });
+      d.showModal(); inp.focus();
+    });
+  }
+
   // ---------- 下單 ----------
   O.onChange((x) => {
     $('#mb-amt').textContent = GS.money(x.total);
@@ -44,12 +107,20 @@
     // 12/9：資料載好才顯示截止時間（之前先出現「—」或寫死的日期）
     $('#h-close').textContent = cat.preorder_close_at ? GS.dt(cat.preorder_close_at) : '待公布'; $('#h-close-cap').hidden = false;
     $('#h-close-m').textContent = cat.preorder_close_at ? GS.md(cat.preorder_close_at) + ' ' + GS.time(cat.preorder_close_at) : '待公布'; $('#m-close').hidden = false;
-    $('#m-mem').textContent = $('#mp-mem').textContent = GS.money(cat.price_member); $('#m-gen').textContent = $('#mp-gen').textContent = GS.money(cat.price_general);
+    $('#m-mem').textContent = $('#mp-mem').textContent = GS.money(cat.price_member); $('#m-gen').textContent = $('#mp-gen').textContent = GS.money(cat.price_general);   // 套了代碼的話下面 paintGen 會改成劃價
     // 12/9 會長同意 GPT 的建議：成團條件和領取時間放在價格旁（領取時間跨年寫年份；在後台「開賣設定」改）
     $('#m-pick').innerHTML = GS.Info.pickupShort(cat);
     $("#m-thr").textContent = `滿 ${cat.threshold} 條`; $('#m-terms-d').hidden = false;
     $('#m-terms').innerHTML = [`滿 ${cat.threshold} 條才製作`, `辦公室領取${GS.Info.pickupText(cat)}`, '沒成團全額退款'].map((t, i, a) => `<span>${GS.esc(t)}${i < a.length - 1 ? '｜' : ''}</span>`).join(''); $('#m-terms').hidden = false;
     $('#pp-mem').textContent = GS.money(cat.price_member); $('#pp-gen').textContent = GS.money(cat.price_general);
+    paintGen(false);
+    // v12（12/13 會長）：私訊連結帶 ?code=NCCUSA27 → 自動填入、播切換動畫（存在這台裝置，週二點開、週四回來還在）。網址上的代碼拿掉
+    const qs = new URLSearchParams(location.search), qc = qs.get('code');
+    if (qc) {
+      qs.delete('code'); history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash);
+      if (cat.promo && cat.promo.on) O.applyPromo(qc, 'link');
+      else if (cat.promo && cat.promo.set) { O.promo.code = O.normCode(qc); O.promo.ok = false; O.promo.err = `這個代碼已經在 ${O.promoEnd()} 結束了`; GS.Order.render(); }
+    }
     $('#p-close').textContent = cat.preorder_close_at ? `預購到 ${GS.dt(cat.preorder_close_at)}` : '預購中';
     if (cat.member_price_enabled === false) GS.$$('.member-only').forEach((x) => { x.hidden = true; });
     // 市價（config.js 的 texts.marketPrice，後台「頁面內容」可以改；要有查得到的依據）
@@ -59,7 +130,17 @@
     $('#m-ship').innerHTML = '+' + GS.money(cat.shipping_fee) + '<small>每筆</small>';
     GS.Info.faq($('#faq'), cat); GS.Info.timeline($('#timeline'), cat); GS.Info.terms($('#terms'), cat);
     GS.progress($('#m-prog'), cat); GS.progress($('#h-prog'), cat); fit();
-    if (!cat.is_open) { const n = $('#closed'); n.textContent = O.closedText(); n.hidden = false; $('#go').disabled = true; $('#go').textContent = cat.closed ? '預購已截止' : '預購還沒開始'; }
+    // 試作頁：網址加 ?preview=countdown 先看開賣前的樣子（70 秒後開賣；倒數到 0 會改讀真正的開賣狀態）
+    if (GS.api.isTest && /[?&]preview=countdown\b/.test(location.search)) Object.assign(cat, { is_open: false, not_yet: true, sales: 'not_yet', preorder_open_at: new Date(Date.now() + 70e3).toISOString() });
+    const goBtn = $('#go'), goLab = goBtn.textContent;
+    if (!cat.is_open) {
+      const n = $('#closed'); n.textContent = O.closedText(); n.hidden = false; goBtn.disabled = true; goBtn.textContent = cat.closed ? '預購已截止' : '預購還沒開始';
+      // 12/13：還沒開賣時倒數（第一屏和表單上面），時間到了按鈕自己打開，不用重新整理
+      if (cat.not_yet && cat.preorder_open_at) {
+        n.insertAdjacentHTML('beforeend', ' <span class="cd-inline">還有 <b data-cd></b></span>');
+        GS.Countdown(cat, () => { n.hidden = true; goBtn.disabled = false; goBtn.textContent = goLab; $('#cd-at').textContent = '表單可以送出了'; });
+      }
+    }
   }).catch((x) => {
     const fe = $('#form-err'); fe.textContent = '抱歉，現在讀不到預購資料（' + (x.message || '連線問題') + '）。請重新整理；一直不行的話請私訊學生會 IG。'; fe.hidden = false;
     $('#go').disabled = true; $('#h-close').textContent = '讀不到'; $('#h-close-cap').hidden = false;
@@ -94,6 +175,13 @@
       return;
     }
     fe.hidden = true;
+    // v12：還沒套優惠代碼、有幾條是預購價 → 先問一次（按過「忍痛放棄」就不再問）
+    const pi = O.cat && O.cat.promo;
+    // 23:47 起會費優惠價也綁代碼：只要有一條會變便宜就問（預購價那幾條，或代碼也折會費優惠價時的會費那幾條）
+    const est0 = O.estimate();
+    if (pi && pi.on && !O.promoOk() && !O.promo.skip && (est0.nGen > 0 || (est0.nMem > 0 && O.memPromo()))) {
+      if ((await promoAsk()) === 'cancel') return;
+    }
     // 有填會員：先請伺服器比對（要過人機驗證），摘要上逐位顯示結果、金額照比對結果算
     const go = $('#go'), lab = go.textContent;
     if (O.estimate().filled) {

@@ -26,6 +26,13 @@
       });
       return handle(r);
     },
+    // v12：按「套用」驗優惠代碼、會費優惠即時比對（一位）：一樣經過 Edge Function（記來源、驗 Turnstile）
+    async promoCheck(code) { return remote.fn({ action: 'promo', order: { promo_code: code } }); },
+    async memberLive(sid, name, captchaToken) { return remote.fn({ action: 'member', order: { sid, name }, token: captchaToken || '' }); },
+    async fn(body) {
+      const r = await fetch(C.supabase.orderFunction, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      return handle(r);
+    },
     async precheck(p, captchaToken) {
       // 看訂單摘要時的會員比對：一樣經過 Edge Function（驗 Turnstile、記來源），不直接叫資料庫
       const r = await fetch(C.supabase.orderFunction, {
@@ -49,6 +56,7 @@
     gs_find_orders: ['p_phone text', 'p_email text'], gs_cancel_order: ['p_token text'],
     gs_update_delivery: ['p_token text', 'p jsonb'], gs_report_transfer: ['p_token text', 'p jsonb'], gs_test_pay: ['p_token text'],
     gs_update_email: ['p_token text', 'p_email text'], gs_member_precheck: ['p jsonb', 'p_client jsonb'],
+    gs_promo_check: ['p jsonb', 'p_client jsonb'], gs_apply_promo: ['p_token text', 'p_code text', 'p_confirm boolean'], gs_member_live: ['p jsonb', 'p_client jsonb'],   // v12
     gs_update_cash_session: ['p_token text', 'p_session uuid'], gs_admin_cash_roster: ['p_session uuid'], gs_admin_find_by_sid: ['p_code text'],
     gs_admin_set_stage: ['p_stage text', 'p_on boolean', 'p_reason text'],
     // 後台
@@ -70,7 +78,7 @@
   };
   // 測試環境的後台身分（90_test_seed.sql 建的「測試管理員」）
   const TEST_ADMIN = '00000000-0000-4000-8000-00000000a001';
-  const TEST_DB = 'idb://gs-preorder-test-v21';
+  const TEST_DB = 'idb://gs-preorder-test-v25';
   let dbPromise = null;
   // PGlite 的程式和資料都放在網站自己的資料夾。pglite.data 包在 pglite-data.wasm 的自訂區段裡
   //（預覽頁不服務 .data 副檔名，見 tools/pack_data_wasm.py），這裡取回來交給 PGlite。
@@ -103,6 +111,11 @@
           const st = await (await fetch(BASE + 'data/711.json?v=' + (GS.STORES_V || ''), { cache: 'no-cache' })).text();
           await db.query('select gs.load_stores_711($1::jsonb)', [st]);
         } catch (e) { console.warn('門市清單沒有匯入測試資料庫（下單不檢查店號）', e); }
+        // v12（12/13 會長）：試作頁照預定的方案設定：預購價 440、優惠代碼 NCCUSA27（代碼價 390，12/27 23:59 前有效）。
+        // 自動化測試（Playwright 等，navigator.webdriver）預設不套，舊的網頁測試照 390 算；要測代碼的測試在 localStorage 放 gs_trial_promo=1
+        let trial = !navigator.webdriver;
+        try { if (localStorage.getItem('gs_trial_promo') === '1') trial = true; } catch (e) { /* 無痕模式 */ }
+        if (trial) await db.exec("update gs.settings set price_general = 440, price_member = 390, promo_code = 'NCCUSA27', promo_price = 390, promo_member_price = 340, promo_until = '2026-12-28 00:00:00+08', preorder_open_at = '2026-12-17 12:00:00+08', preorder_close_at = '2027-01-06 23:59:00+08' where id = 1");
       }
       return db;
     })();
@@ -145,6 +158,8 @@
     },
     async createOrder(p) { return local.rpc('gs_create_order', { p, p_client: {} }); },
     async precheck(p) { return local.rpc('gs_member_precheck', { p, p_client: {} }); },
+    async promoCheck(code) { return local.rpc('gs_promo_check', { p: { promo_code: code }, p_client: {} }); },
+    async memberLive(sid, name) { return local.rpc('gs_member_live', { p: { sid, name }, p_client: {} }); },
   };
 
   // 清空測試資料（只有測試環境有）
@@ -162,6 +177,9 @@
     catalog: () => B.rpc('gs_get_catalog', {}),
     createOrder: (p, captchaToken) => B.createOrder(p, captchaToken),
     precheck: (p, captchaToken) => B.precheck(p, captchaToken),
+    promoCheck: (code) => B.promoCheck(code),                         // v12
+    memberLive: (sid, name, captchaToken) => B.memberLive(sid, name, captchaToken),
+    applyPromo: (token, code, confirm) => B.rpc('gs_apply_promo', { p_token: token, p_code: code, p_confirm: !!confirm }),
     getOrder: (token) => B.rpc('gs_get_order', { p_token: token }),
     findOrders: (phone, email) => B.rpc('gs_find_orders', { p_phone: phone, p_email: email }),
     cancelOrder: (token) => B.rpc('gs_cancel_order', { p_token: token }),

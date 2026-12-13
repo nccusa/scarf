@@ -26,13 +26,13 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="品牌藍底、白色刺繡的政大美式畢業領巾，掛在攝影棚裡的假人台上（示意圖）">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preload" href="assets/fonts/sans-400.woff2?v=32" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/fonts/sans-900.woff2?v=32" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/fonts/grot-800.woff2?v=32" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/sans-400.woff2?v=37" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/sans-900.woff2?v=37" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/grot-800.woff2?v=37" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/intro/hd/f000.webp?v=48x" as="fetch" crossorigin media="(min-aspect-ratio: 5/4)">
 <link rel="preload" href="assets/intro/m/hd/f000.webp?v=48x" as="fetch" crossorigin media="(max-aspect-ratio: 5/4)">
-<link rel="stylesheet" href="assets/base.css?v=20261213f">
-<link rel="stylesheet" href="assets/a.css?v=20261213f">
+<link rel="stylesheet" href="assets/base.css?v=20261214d">
+<link rel="stylesheet" href="assets/a.css?v=20261214d">
 </head>
 <body>
 <a class="skip" href="#order">跳到預購表單</a>
@@ -59,6 +59,8 @@
           <p class="m-price"><span class="member-only"><span data-pn="member">會費優惠價</span> <b id="mp-mem">$340</b><span class="mp-n" id="mp-n">（每人 1 條）</span>　</span><span class="mp-g"><span data-pn="general">預購價</span> <b id="mp-gen">$390</b></span></p>
           <p class="m-terms" id="m-terms" hidden></p>
           <div class="h-prog" id="h-prog" hidden></div>
+          <!-- 12/13：開賣前倒數（launch.js）；時間到自動重新讀開賣狀態 -->
+          <div class="cdown" id="cdown" hidden><span class="cd-lab" id="cd-lab">開賣倒數</span><b class="cd-t" data-cd>—</b><span class="cd-at" id="cd-at"></span></div>
           <div class="hcta"><a class="btn btn-primary" href="#order" id="cta">預購領巾<span class="arr" aria-hidden="true">→</span></a><a class="btn btn-ghost" href="order.html">查訂單</a></div>
         </div>
         <dl class="meta">
@@ -94,6 +96,7 @@
           <div><span class="lab" data-pn="general">預購價</span><b class="num" id="pp-gen">$390</b><span class="note" data-tx="generalNote">7-11 寄送每筆加運費 $75</span></div>
           <div class="member-only"><span class="lab" data-pn="memberRow">會費優惠價</span><b class="num" id="pp-mem">$340</b><span class="note" data-tx="memberNote">有繳會費的同學每人 1 條，填學號和姓名就好</span></div>
         </div>
+        <!-- v12（12/13 會長）：優惠代碼（後台沒設代碼就不顯示）-->
         <div id="specs"></div>
         <a class="btn btn-primary" href="#order" id="cta2">填寫預購<span class="arr" aria-hidden="true">→</span></a>
       </div>
@@ -117,6 +120,8 @@
         <section class="grp" aria-labelledby="g2"><h3 class="gh" id="g2"><span class="n">2</span>怎麼拿到</h3><div data-block="delivery"></div></section>
         <section class="grp" aria-labelledby="g3"><h3 class="gh" id="g3"><span class="n">3</span>聯絡和付款</h3><div data-block="contact"></div><p class="sub">付款方式</p><div data-block="pay"></div></section>
         <div data-block="know3"></div>
+        <!-- 12/14 00:08 會長：優惠代碼框只留一個，放在金額上面（結帳前才需要）；沒填的話按「看訂單摘要」時再跳視窗提醒 -->
+        <div class="form-promo" data-block="promo" hidden></div>
         <div class="pay-total" data-block="total"></div>
         <div id="captcha"></div>
         <p class="err" id="form-err" role="alert" hidden></p>
@@ -147,13 +152,14 @@
   <div class="sheet-f"><div style="display:flex;gap:10px"><button type="button" class="btn btn-ghost" data-close>回去修改</button><button type="button" class="btn btn-primary" style="flex:1" id="send">送出訂單</button></div></div>
 </dialog>
 
-<script src="assets/config.js?v=20261213f"></script>
-<script src="assets/api.js?v=20261213f"></script>
-<script src="assets/common.js?v=20261213f"></script>
-<script src="assets/info.js?v=20261213f"></script>
-<script src="assets/core.js?v=20261213f"></script>
-<script src="assets/intro.js?v=20261213f"></script>
-<script src="assets/a.js?v=20261213f"></script>
+<script src="assets/config.js?v=20261214d"></script>
+<script src="assets/api.js?v=20261214d"></script>
+<script src="assets/common.js?v=20261214d"></script>
+<script src="assets/info.js?v=20261214d"></script>
+<script src="assets/core.js?v=20261214d"></script>
+<script src="assets/intro.js?v=20261214d"></script>
+<script src="assets/launch.js?v=20261214d"></script>
+<script src="assets/a.js?v=20261214d"></script>
 <script>GS.registerSW();</script>
 </body>
 </html>

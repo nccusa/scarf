@@ -174,3 +174,39 @@ html.snap-intro{scroll-snap-type:y proximity}
 /* 手機底部固定的金額列不要蓋住用 Tab 走到的欄位（A4） */
 html{scroll-padding-bottom:96px}
 .pdpa-top{margin:0 0 16px}
+
+/* 12/13：開賣前倒數（launch.js）；時間到自動重新讀開賣狀態 */
+.cdown{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.cdown[hidden]{display:none}
+.cd-lab{font-size:13px;font-weight:700;color:var(--ink-2)}
+.cd-t{font:800 22px/1.2 var(--grot);color:var(--navy);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.cd-at{font-size:13px;color:var(--muted)}
+.cdown.live .cd-t{display:none}
+.cdown.live .cd-lab{font:900 16px var(--sans);color:var(--navy)}
+.cd-inline{white-space:nowrap}
+.cd-inline b{font-family:var(--grot);font-variant-numeric:tabular-nums;color:var(--navy)}
+
+/* v12（12/13 會長、范魁）：優惠代碼、會費優惠即時比對、學號「我不是在校生」 */
+.promo{display:grid;gap:6px}
+.promo-lab{font-weight:700;font-size:15px}
+.promo-row{display:flex;gap:8px}
+.promo-row .input{flex:1;text-transform:uppercase;letter-spacing:.06em;font-family:var(--grot)}
+.promo-row .btn{flex:none;min-width:84px}
+.promo.is-on{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;padding:12px 14px;border-radius:12px;background:var(--navy-tint);color:var(--navy);font-size:14.5px}
+.promo.is-on s{color:var(--muted);text-decoration-color:var(--err);text-decoration-thickness:2px}
+.promo-code{font-family:var(--grot);letter-spacing:.06em}
+.form-promo{margin:20px 0 28px;padding-top:18px;border-top:1px solid var(--hair)}
+.mem-live{grid-column:1/-1;margin:-4px 0 6px;color:var(--ink-2)}
+.mem-live.ok{color:var(--navy);font-weight:700}
+.mem-live.warn{color:var(--warn)}
+.not-stu{margin-top:8px}
+.has-promo .was{position:relative;margin-right:.3em;font-size:.62em;color:var(--muted);text-decoration:none;white-space:nowrap}
+.has-promo .was::after{content:"";position:absolute;left:-2px;right:-2px;top:52%;height:2px;background:var(--err);transform-origin:left}
+.has-promo .now{color:var(--navy)}
+.promo-anim .was::after{animation:promo-strike .45s var(--out) both}
+.promo-anim .now{display:inline-block;animation:promo-pop .9s .45s var(--out) both}
+@keyframes promo-strike{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes promo-pop{0%{transform:translateY(-4px)}60%{transform:translateY(1px)}100%{transform:none}}
+.promo-ask{max-width:440px}
+.promo-ask .promo-row{margin:14px 0 6px}
+.promo-ask .row{margin-top:14px}

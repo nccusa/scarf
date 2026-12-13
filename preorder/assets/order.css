@@ -62,3 +62,7 @@
 .top .brand{min-height:44px}
 /* 12/13 用 LINE 查訂單 */
 .line-card p{margin:0 0 14px}
+/* v12（12/13）：補輸入優惠代碼 */
+.promo-in{text-transform:uppercase;letter-spacing:.06em;font-family:var(--grot)}
+.promo-done{margin:-6px 0 10px;color:var(--navy)}
+#pm .check{margin:6px 0 12px}

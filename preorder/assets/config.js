@@ -15,7 +15,7 @@ window.GS_CONFIG = {
     anonKey: 'sb_publishable_kULscWLJwcFp4rNsN-0YVg_bp7OLCRK',  // Supabase 公開金鑰（本來就會出現在網頁上；真正的保護靠資料庫權限）
     orderFunction: 'https://elcphnjrswnclggxjlbd.supabase.co/functions/v1/gs-order',  // 建立訂單的 Edge Function（gs-order），它會先驗證 Turnstile
   },
-  turnstileSiteKey: '', // Cloudflare Turnstile 的 site key（正式上線時填；沒填就不顯示驗證）
+  turnstileSiteKey: '0x4AAAAAAGtpyomN3JfzXVF2', // Cloudflare Turnstile 的 site key（12/13 23:40 會長建的 widget，主機名稱 nccusa.tw；本來就會出現在網頁上，不是密碼）。只有 backend 是 supabase 時才會顯示驗證
   siteUrl: 'https://nccusa.tw/scarf/preorder/',  // 信件裡的訂單連結會用到
 
   // ---------- 幹部用 Google 登入（後台和掃描頁；2026-12-10 開始試用，另一個對話加的）----------
@@ -61,7 +61,7 @@ window.GS_CONFIG = {
     general: '預購價',
     member: '會費優惠價',
     marketLabel: '市價',
-    marketPrice: '$550',            // 後台填「無」就不顯示市價那一列
+    marketPrice: '',                // 12/13 23:09 會長：拿掉「市價 $550」劃線（改用優惠代碼 $440 → $390）。後台「頁面內容」有填的話以後台為準
     marketNote: '市售同類美式畢業領巾',
     marketStrike: '是',             // 「是」＝金額劃線，其他＝不劃線
     generalNote: '7-11 寄送每筆加運費 {運費}',

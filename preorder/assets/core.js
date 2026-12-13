@@ -8,13 +8,101 @@
   const DRAFT = 'gs_draft_v3';
   const HARD_MAX = 200;
   // memUse：有沒有勾「要用會費優惠價」（12/9 會長同意 GPT 的建議：先勾才展開學號姓名欄）；rSame：收件人就是訂購人
-  const st = { qty: 1, members: [{ sid: '', name: '' }], memUse: false, rSame: true, delivery: 'pickup', pay: 'transfer', f: {}, pc: null, pcKey: '' };
+  // notStudent：勾了「我不是在校生」（12/13 范魁：學號改必填）
+  const st = { qty: 1, members: [{ sid: '', name: '' }], memUse: false, rSame: true, delivery: 'pickup', pay: 'transfer', f: {}, pc: null, pcKey: '', notStudent: false };
   const FIELDS = ['b-name', 'b-phone', 'b-email', 'b-sid', 'b-last5', 'r-name', 'r-phone', 'r-store', 'r-store-name'];
   const subs = [];
   let cat = null;
   const g = (k, d) => (cat && cat[k] != null ? cat[k] : d);
   const blocks = (name) => $$(`[data-block="${name}"]`);
   const fv = (id) => (st.f[id] || '').trim();
+
+  // ---------- 優惠代碼（v12，12/13 23:09 會長）----------
+  // 早鳥優惠：預購價 → 代碼價；23:47 會長改：會費優惠價也綁代碼（→ 代碼會費價；後台沒填就不變）。代碼存在這台裝置（gs_promo_v1，不會過期），
+  // 私訊連結 ?code= 進來週二填好、週四開賣回來還在。金額一律以伺服器為準，這裡只是預估和顯示
+  const PROMO = 'gs_promo_v1';
+  const promo = { code: '', ok: false, err: '', busy: false, skip: false };
+  try { const p0 = JSON.parse(localStorage.getItem(PROMO) || 'null'); if (p0 && p0.code) { promo.code = String(p0.code); promo.ok = !!p0.ok; } } catch (x) { /* 無痕模式 */ }
+  const savePromo = () => { try { if (promo.code) localStorage.setItem(PROMO, JSON.stringify({ code: promo.code, ok: promo.ok, t: Date.now() })); else localStorage.removeItem(PROMO); } catch (x) { /* 無痕模式 */ } };
+  const normCode = (v) => String(v || '').normalize('NFKC').replace(/\s+/g, '').toUpperCase();
+  const promoInfo = () => (cat && cat.promo) || {};
+  const promoOk = () => !!promoInfo().on && promo.ok && !!promo.code;
+  const listPrice = () => g('price_general', 390);
+  const genPrice = () => (promoOk() ? promoInfo().price : listPrice());
+  const memList = () => g('price_member', 340);
+  const memPrice = () => (promoOk() && promoInfo().member_price != null ? promoInfo().member_price : memList());
+  const memPromo = () => promoInfo().member_price != null && promoInfo().member_price < memList();   // 代碼也折會費優惠價
+  // 代碼到期：資料庫存「這一刻起失效」（例如 12/28 00:00），頁面寫前一分鐘（12/27 23:59）
+  const promoEnd = () => (promoInfo().until ? GS.dt(new Date(Date.parse(promoInfo().until) - 60000).toISOString()) : '');
+  const promoWhy = (r) => (r === 'expired' ? `這個代碼已經在 ${promoEnd()} 結束了` : r === 'off' ? '目前沒有優惠代碼活動' : '代碼不正確，請再確認一次');
+  // 套用：資料庫驗過才算（網頁不知道代碼是什麼）。from＝哪裡套的（GA 用：field 欄位、link 私訊連結、popup 摘要前的視窗、stored 存著的）
+  async function applyPromo(raw, from) {
+    const code = normCode(raw);
+    if (!code) { promo.err = '請輸入優惠代碼'; blocks('promo').forEach(R.promo); return false; }
+    promo.busy = true; promo.err = ''; blocks('promo').forEach(R.promo);
+    let r = null;
+    try { r = await GS.api.promoCheck(code); } catch (x) { promo.busy = false; promo.err = (x && x.message) || '連線有問題，請再試一次'; blocks('promo').forEach(R.promo); return false; }
+    promo.busy = false;
+    const was = promoOk();
+    if (r && r.ok) { promo.code = r.code; promo.ok = true; promo.err = ''; }
+    else { promo.code = code; promo.ok = false; promo.err = promoWhy(r && r.reason); }
+    savePromo();
+    if (from !== 'stored') GS.track('promo_apply', { result: r && r.ok ? 'ok' : (r && r.reason) || 'error', from: from || 'field' });
+    if (promoOk() && !was) document.dispatchEvent(new CustomEvent('gs:promo', { detail: { on: true, from: listPrice(), to: genPrice(), source: from } }));
+    else if (promoOk() !== was) document.dispatchEvent(new CustomEvent('gs:promo', { detail: { on: promoOk() } }));
+    blocks('promo').forEach(R.promo); blocks('members').forEach(R.members); paintLive(); changed(true);
+    return promoOk();
+  }
+  function clearPromo() {
+    const was = promoOk();
+    promo.code = ''; promo.ok = false; promo.err = ''; savePromo();
+    if (was) document.dispatchEvent(new CustomEvent('gs:promo', { detail: { on: false } }));
+    blocks('promo').forEach(R.promo); blocks('members').forEach(R.members); paintLive(); changed(true);
+  }
+
+  // ---------- 會費優惠即時比對（v12，12/13 范魁）----------
+  // 每一位的學號和姓名都填好，就問伺服器一次：有繳／查不到／已經用過。不說學號錯還是姓名錯（免得有人一個一個試）
+  const live = new Map();   // 'SID|姓名' → { state } 或 { busy }
+  const liveKey = (m) => GS.normSid(m.sid) + '|' + m.name.trim();
+  let liveTimer = 0;
+  function liveQueue() {
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(async () => {
+      if (!memberUse()) return;
+      for (const m of st.members) {
+        const k = liveKey(m);
+        if (!m.name.trim() || !GS.sidCheck(m.sid).ok || live.has(k)) continue;
+        live.set(k, { busy: true }); paintLive();
+        try {
+          const r = await GS.api.memberLive(GS.normSid(m.sid), m.name.trim(), await captchaToken());
+          captchaReset();
+          live.set(k, { state: (r && r.state) || 'unverified' });
+          GS.track('member_live', { result: (r && r.state) || 'unknown' });
+        } catch (x) { live.delete(k); captchaReset(); }
+        paintLive(); changed(false);
+      }
+    }, 700);
+  }
+  const liveOf = (m) => live.get(liveKey(m)) || null;
+  // 每一列下面的比對結果
+  function paintLive() {
+    const mp = GS.money(memPrice());
+    const seen = new Set();
+    st.members.forEach((m, i) => {
+      const box = $('#m-live-' + i); if (!box) return;
+      const sid = GS.normSid(m.sid), x = liveOf(m);
+      let html = '', cls = '';
+      if (sid && seen.has(sid)) { html = '這位前面已經填過了，一位只能用 1 條'; cls = 'warn'; }
+      else if (x && x.busy) html = '比對中…';
+      else if (x && x.state === 'match') { html = `有繳會費，這條 ${mp}`; cls = 'ok'; }
+      else if (x && x.state === 'nomatch') { html = `查不到這位的繳費紀錄，這條算${e(GS.pn('general'))}`; cls = 'warn'; }
+      else if (x && x.state === 'used') { html = `這位的${e(GS.pn('member'))}已經用過了，這條算${e(GS.pn('general'))}`; cls = 'warn'; }
+      else if (x && x.state === 'limited') html = '這個網路比對太多次，按「看訂單摘要」時再比對';
+      else if (x && x.state === 'unverified') html = '按「看訂單摘要」時比對';
+      if (sid) seen.add(sid);
+      box.className = 'mem-live small' + (cls ? ' ' + cls : ''); box.innerHTML = html; box.hidden = !html;
+    });
+  }
 
   // ---------- 金額（只是預估；實際由伺服器計算）----------
   const memberOn = () => g('member_price_enabled', true) !== false;
@@ -41,19 +129,22 @@
   const pcKeyNow = () => JSON.stringify([st.qty, st.delivery, memberUse() ? memberList().map((m) => [m.sid.trim().toUpperCase(), m.name.trim()]) : []]);
   const pcValid = () => st.pc && st.pcKey === pcKeyNow();
   function estimate() {
-    const gp = g('price_general', 390), mp = g('price_member', 340), fee = g('shipping_fee', 75);
+    const gp = genPrice(), mp = memPrice(), fee = g('shipping_fee', 75);
     const ship = st.delivery === 'ship';
-    const filled = memberUse() ? Math.min(memberList().length, st.qty) : 0;
+    const list = memberUse() ? memberList().slice(0, st.qty) : [];
+    const filled = list.length;
     // 12/8 會長選「手機下方常駐金額列」：還沒比對時，先假設填的會員都符合（預估），看訂單摘要時才真的比對
-    const pending = filled > 0 && !pcValid();
-    const nMem = pcValid() ? st.pc.matched : filled;
+    // v12：即時比對已經說「查不到／已經用過」的那幾位，先算預購價
+    const liveBad = list.filter((m) => { const x = liveOf(m); return x && (x.state === 'nomatch' || x.state === 'used'); }).length;
+    const pending = filled - liveBad > 0 && !pcValid() && list.some((m) => { const x = liveOf(m); return !x || x.state !== 'match'; });
+    const nMem = pcValid() ? st.pc.matched : filled - liveBad;
     const sub = nMem * mp + (st.qty - nMem) * gp;
     const lines = [];
-    if (nMem) lines.push([`${GS.pn('member')} ${GS.money(mp)} × ${nMem}`, GS.money(nMem * mp)]);
-    if (st.qty - nMem) lines.push([`${GS.pn('general')} ${GS.money(gp)} × ${st.qty - nMem}`, GS.money((st.qty - nMem) * gp)]);
+    if (nMem) lines.push([`${GS.pn('member')} ${promoOk() && memPromo() ? `（優惠代碼）${GS.money(mp)}` : GS.money(mp)} × ${nMem}`, GS.money(nMem * mp)]);
+    if (st.qty - nMem) lines.push([`${GS.pn('general')} ${promoOk() ? `（優惠代碼）${GS.money(gp)}` : GS.money(gp)} × ${st.qty - nMem}`, GS.money((st.qty - nMem) * gp)]);
     if (ship) lines.push(['7-11 運費', GS.money(fee)]);
     const note = pending ? `${GS.pn('member')}在按「看訂單摘要」時比對，比對不到的那條算${GS.pn('general')}（每條多 ${GS.money(gp - mp)}）` : '';
-    return { sub, fee: ship ? fee : 0, total: sub + (ship ? fee : 0), qty: st.qty, nMem, filled, pending, lines, note,
+    return { sub, fee: ship ? fee : 0, total: sub + (ship ? fee : 0), qty: st.qty, nMem, nGen: st.qty - nMem, filled, pending, lines, note, promo: promoOk(),
       text: lines.map((l) => l[0]).join('・') + (note ? '。' + note : '') };
   }
 
@@ -70,12 +161,12 @@
     },
     // 會費優惠價：一列一位繳會費同學（學號＋姓名）。每位繳會費同學 1 條；幫別的會員一起買就再加一列。
     members(el) {
-      const mp = GS.money(g('price_member', 340)), gp = GS.money(g('price_general', 390));
+      const mp = GS.money(memPrice()), gp = GS.money(genPrice());
       if (!memberOn()) { const t = GS.tx('formNoMember', cat); el.innerHTML = t ? `<p class="small muted">${e(t)}</p>` : ''; return; }
       const room = Math.min(st.qty, 50);
       while (st.members.length > Math.max(1, room)) st.members.pop();
       const info = GS.Info && GS.Info.memberInfo();
-      const save1 = g('price_general', 390) - g('price_member', 340);
+      const save1 = genPrice() - memPrice();   // v12：照現在的價格算（沒代碼 440→390、有代碼 390→340，都是少 50）
       const use = `<label class="check mem-use"><input type="checkbox" id="m-use"${st.memUse ? ' checked' : ''}><span><b>我有繳會費，要用${e(GS.pn('member'))}</b>${save1 > 0 ? `<small>（每條少 ${GS.money(save1)}）</small>` : ''}</span></label>`;
       if (!st.memUse) {
         el.innerHTML = use;
@@ -85,14 +176,16 @@
       el.innerHTML = use + `<div class="mem"><p class="mem-h"><b>${e(GS.pn('member'))} ${mp}</b>　${e(GS.tx('formMember', cat))}</p>
 <ul class="mem-rules small">${GS.tx('formMemberInfoLabel', cat) || info ? `<li>${e(GS.tx('formMemberInfoLabel', cat))}${info ? e(info) : GS.pending(null, '哪一學期、在哪裡繳的會費，待公布')}</li>` : ''}${GS.tx('formMemberRule', cat) ? `<li>${e(GS.tx('formMemberRule', cat))}</li>` : ''}</ul>
 ${st.members.map((m, i) => `<div class="row2 mem-row"><div class="field"><label for="m-sid-${i}">${i ? `第 ${i + 1} 位繳會費同學的學號` : '繳會費同學的學號'}</label><input class="input" id="m-sid-${i}" data-i="${i}" data-k="sid" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${e(m.sid)}"></div>
-<div class="field"><label for="m-name-${i}">繳會費同學的姓名</label><input class="input" id="m-name-${i}" data-i="${i}" data-k="name" maxlength="20" autocomplete="off" value="${e(m.name)}">${i ? `<button type="button" class="linkbtn small mem-del" data-del="${i}">拿掉這位</button>` : ''}</div></div>`).join('')}
+<div class="field"><label for="m-name-${i}">繳會費同學的姓名</label><input class="input" id="m-name-${i}" data-i="${i}" data-k="name" maxlength="20" autocomplete="off" value="${e(m.name)}">${i ? `<button type="button" class="linkbtn small mem-del" data-del="${i}">拿掉這位</button>` : ''}</div>
+<p class="mem-live small" id="m-live-${i}" aria-live="polite" hidden></p></div>`).join('')}
 ${st.members.length < room ? `<button type="button" class="linkbtn small" data-add>＋幫其他繳會費的同學一起買，再加一位</button>` : ''}</div>`;
       el.querySelector('#m-use').addEventListener('change', (ev) => { st.memUse = ev.target.checked; blocks('members').forEach(R.members); changed(true); });
-      el.querySelectorAll('.mem input[data-k=sid]').forEach((inp) => GS.liveSid(inp, (v) => { st.members[+inp.dataset.i].sid = v; save(); }));
+      el.querySelectorAll('.mem input[data-k=sid]').forEach((inp) => GS.liveSid(inp, (v) => { st.members[+inp.dataset.i].sid = v; save(); paintLive(); liveQueue(); }));
       el.querySelectorAll('.mem input').forEach((inp) => inp.addEventListener('input', () => {
         st.members[+inp.dataset.i][inp.dataset.k] = inp.value; err(inp, null);
-        blocks('delivery').forEach(R.delivery); changed(false);
+        blocks('delivery').forEach(R.delivery); paintLive(); liveQueue(); changed(false);
       }));
+      paintLive(); liveQueue();
       const add = el.querySelector('[data-add]');
       if (add) add.addEventListener('click', () => { st.members.push({ sid: '', name: '' }); blocks('members').forEach(R.members); const n = $('#m-sid-' + (st.members.length - 1)); if (n) n.focus(); save(); });
       el.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => { st.members.splice(+b.dataset.del, 1); blocks('members').forEach(R.members); changed(true); }));
@@ -102,7 +195,8 @@ ${st.members.length < room ? `<button type="button" class="linkbtn small" data-a
       const pk = ct.pickup_info || `${GS.Info ? GS.Info.pickupText(cat) : ''}，帶領取碼來拿。`;
       const sp = ct.ship_info || (GS.Info ? GS.Info.shipText(cat) : '貨到後依序寄出') + '。';
       // 12/13 試匯入：校內的維德門市收不到交貨便（後台「寄送說明」已經寫了就不重複）
-      const spNote = /維德/.test(sp) ? '' : '校內的維德門市不能收 7-11 寄送。';
+      // 12/13 范魁：寫清楚是哪一家（商7）；12/13 會長：寒假不寄送，請填開學後方便取件的門市
+      const spNote = (/維德/.test(sp) ? '' : '校內的維德門市（商7）不能收 7-11 寄送。') + (/開學後方便/.test(sp) ? '' : '請填開學後方便取件的門市。');
       if (st.delivery === 'ship') GS.stores.load();
       el.innerHTML = `<fieldset class="tiles"><legend class="vh">怎麼拿到領巾</legend>
 ${g('pickup_enabled', true) === false ? '' : `<label class="tile"><input type="radio" name="delivery" value="pickup"${st.delivery === 'pickup' ? ' checked' : ''}><span class="t">到學生會辦公室領</span><span class="p">免運費</span><span class="d">${e(pk)}</span></label>`}
@@ -116,7 +210,7 @@ ${g('ship_enabled', true) === false ? '' : `<label class="tile"><input type="rad
       const rs = el.querySelector('#r-same');
       GS.livePhone(el.querySelector('#r-phone'), set('r-phone'));
       if (rs) rs.addEventListener('change', () => { st.rSame = rs.checked; el.querySelector('.r-who').hidden = st.rSame; if (!st.rSame) { const n = $('#r-name'); if (n) n.focus(); } save(); changed(false); });
-      el.querySelectorAll('input[name=delivery]').forEach((r) => r.addEventListener('change', () => { st.delivery = r.value; blocks('delivery').forEach(R.delivery); blocks('members').forEach(R.members); GS.$$('.sidf').forEach((x) => { x.hidden = st.delivery !== 'pickup'; }); const em = $('#b-email'); if (em && em._live && em.value.trim()) em._live.run('sid'); mailSug(); changed(true); }));
+      el.querySelectorAll('input[name=delivery]').forEach((r) => r.addEventListener('change', () => { st.delivery = r.value; blocks('delivery').forEach(R.delivery); blocks('members').forEach(R.members); blocks('contact').forEach(R.contact); changed(true); }));
       bindFields(el);
       // 7-11 店號：等草稿的值放回去之後才建，這樣重畫時官方名稱也會跟著出來
       const rst = el.querySelector('#r-store');
@@ -124,11 +218,41 @@ ${g('ship_enabled', true) === false ? '' : `<label class="tile"><input type="rad
     },
     contact(el) {
       el.innerHTML = `<div class="field"><label for="b-name">訂購人姓名</label><input class="input" id="b-name" autocomplete="name" maxlength="30"></div>
-<div class="field"><label for="b-phone">手機</label><input class="input" id="b-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="0912345678"><span class="hint">領取或寄送有狀況時會打這支，請填自己的手機。</span></div>${sidOn() ? `
-<div class="field sidf"${st.delivery === 'pickup' ? '' : ' hidden'}><label for="b-sid">學號<span class="opt">選填</span></label><input class="input" id="b-sid" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="例如 112103046"><span class="hint">選填。填了之後，到辦公室領取時可以直接掃學生證；請對照學生證填，打錯就掃不到。</span></div>` : ''}
+<div class="field"><label for="b-phone">手機</label><input class="input" id="b-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="0912345678"><span class="hint">領取或寄送有狀況時會打這支，請填自己的手機。</span></div>
+<div class="field sidf"><label for="b-sid">學號</label><input class="input" id="b-sid" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="例如 112103046"${st.notStudent ? ' disabled' : ''}><span class="hint">請對照學生證填${sidOn() && st.delivery === 'pickup' ? '，到辦公室領取時可以直接掃學生證' : ''}。</span>
+<label class="check not-stu"><input type="checkbox" id="b-notstu"${st.notStudent ? ' checked' : ''}><span>我不是在校生（校友、校外）</span></label></div>
 <div class="field"><label for="b-email">Email</label><input class="input" id="b-email" type="email" autocomplete="email" maxlength="120" spellcheck="false" autocapitalize="off" placeholder="學號@g.nccu.edu.tw"><span class="hint">確認信和到貨通知會寄到這裡。</span><span class="hint mail-sug" id="b-email-sug" hidden></span></div>`;
       bindFields(el);
       liveContact(el);
+      const ns = el.querySelector('#b-notstu'), si = el.querySelector('#b-sid');
+      ns.addEventListener('change', () => {
+        st.notStudent = ns.checked; si.disabled = ns.checked;
+        if (ns.checked) { si.value = ''; st.f['b-sid'] = ''; err(si, null); if (si._live) si._live.run('fix'); }
+        mailSug(); changed(false);
+      });
+    },
+    // v12：優惠代碼欄（商品區和表單金額上面各一個，同一個狀態）
+    promo(el) {
+      const pi = promoInfo();
+      if (!cat || !pi.set) { el.hidden = true; el.innerHTML = ''; return; }
+      el.hidden = false;
+      const gp = GS.money(listPrice()), pp = GS.money(pi.price);
+      // 23:47：會費優惠價也折的話一起寫（後台沒填代碼會費價就只寫預購價）
+      const both = (a, b) => `${e(GS.pn('general'))} ${a(gp)} → ${b(pp)}${memberOn() && memPromo() ? `、${e(GS.pn('member'))} ${a(GS.money(memList()))} → ${b(GS.money(pi.member_price))}` : ''}`;
+      if (!pi.on) { el.innerHTML = `<p class="promo-end small muted">優惠代碼活動已經在 ${e(promoEnd())} 結束。</p>`; return; }
+      if (promoOk()) {
+        el.innerHTML = `<div class="promo is-on"><span>已套用優惠代碼 <b class="promo-code">${e(promo.code)}</b>：${both((x) => `<s>${x}</s>`, (x) => `<b class="num">${x}</b>`)}</span><button type="button" class="linkbtn small" data-promo-clear>拿掉代碼</button></div>`;
+        el.querySelector('[data-promo-clear]').addEventListener('click', clearPromo);
+        return;
+      }
+      const id = 'promo-in-' + (R._pid = (R._pid || 0) + 1);
+      el.innerHTML = `<div class="promo"><label class="promo-lab" for="${id}">優惠代碼</label>
+<div class="promo-row"><input class="input promo-in" id="${id}" maxlength="30" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${e(promo.code)}"><button type="button" class="btn btn-ghost promo-go"${promo.busy ? ' disabled' : ''}>${promo.busy ? '確認中…' : '套用'}</button></div>
+${promo.err ? `<span class="err" role="alert">${e(promo.err)}</span>` : ''}</div>`;
+      const inp = el.querySelector('.promo-in'), go = el.querySelector('.promo-go');
+      go.addEventListener('click', () => applyPromo(inp.value, el.closest('#form') ? 'field' : 'product'));
+      inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); applyPromo(inp.value, 'field'); } });
+      inp.addEventListener('input', () => { promo.code = normCode(inp.value); promo.ok = false; if (promo.err) { promo.err = ''; const er = el.querySelector('.err'); if (er) er.remove(); } });
     },
     pay(el) {
       const cs = cat && cat.cash_sessions ? cat.cash_sessions : [];
@@ -185,7 +309,7 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
   };
   // ---------- 即時檢查（12/9 會長：學號、Email、手機都要即時回饋，參考露天電影院遇過的錯）----------
   const set = (id) => (v) => { st.f[id] = v; changed(false); };
-  const sidShown = () => { const si = $('#b-sid'); return si && !si.closest('.sidf').hidden ? si : null; };
+  const sidShown = () => { const si = $('#b-sid'); return si && !si.closest('.sidf').hidden && !si.disabled ? si : null; };
   const buyerSid = () => { const si = sidShown(); return si && GS.sidCheck(si.value).ok ? GS.normSid(si.value) : ''; };
   // 有填學號、Email 還空著：提示可以直接用學校信箱
   function mailSug() {
@@ -269,7 +393,8 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
     if (want('contact')) {
       chk('b-name', (x) => x.length <= 30, ['請填訂購人姓名', '姓名太長了']);
       lb('b-phone', '請填手機號碼');
-      if (sidShown()) lb('b-sid', null);
+      // v12（12/13 范魁）：學號必填；不是在校生的勾「我不是在校生」
+      if (sidShown()) lb('b-sid', st.notStudent ? null : '請填學號，或勾選「我不是在校生」');
       // 打錯的說明（和「改成…」「沒錯，就是這個」按鈕）顯示在欄位下方
       lb('b-email', '請填 Email');
     }
@@ -289,7 +414,9 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
       buyer_name: fv('b-name'), phone: GS.normPhone(fv('b-phone')), email: GS.cleanEmail(fv('b-email')),
       delivery: st.delivery, payment_method: st.pay, payer_last5: st.pay === 'transfer' ? fv('b-last5').normalize('NFKC').replace(/\s+/g, '') : null,
       cash_session: cashSlot() ? cashSlot().id : null,
-      buyer_sid: sidOn() && !ship ? (GS.normSid(fv('b-sid')) || null) : null,
+      // v12：學號必填（寄送的也送；資料庫只在到辦公室領取時存雜湊）；勾了「我不是在校生」就不用
+      buyer_sid: st.notStudent ? null : (GS.normSid(fv('b-sid')) || null), not_student: !!st.notStudent,
+      promo_code: promoOk() ? promo.code : undefined,
       items: Array.from({ length: st.qty }, (_, i) => {
         const m = memberUse() ? memberList()[i] : null;
         return m ? { member_sid: GS.normSid(m.sid), member_name: m.name.trim() } : {};
@@ -300,7 +427,7 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
   }
 
   // ---------- 草稿：填到一半的資料只存在這台裝置 24 小時，不經過伺服器 ----------
-  function save() { try { localStorage.setItem(DRAFT, JSON.stringify({ t: Date.now(), qty: st.qty, members: st.members, memUse: st.memUse, rSame: st.rSame, delivery: st.delivery, pay: st.pay, cashSession: st.cashSession || null, f: st.f })); } catch (x) { /* 無痕模式 */ } }
+  function save() { try { localStorage.setItem(DRAFT, JSON.stringify({ t: Date.now(), qty: st.qty, members: st.members, memUse: st.memUse, rSame: st.rSame, delivery: st.delivery, pay: st.pay, cashSession: st.cashSession || null, notStudent: st.notStudent, f: st.f })); } catch (x) { /* 無痕模式 */ } }
   function restore() {
     try {
       const d = JSON.parse(localStorage.getItem(DRAFT) || 'null');
@@ -308,7 +435,7 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
       if (d.qty > 0) st.qty = Math.floor(d.qty);
       if (Array.isArray(d.members) && d.members.length) st.members = d.members.map((m) => ({ sid: String(m.sid || ''), name: String(m.name || '') }));
       st.memUse = d.memUse === true || (d.memUse === undefined && st.members.some((m) => m.sid.trim() && m.name.trim()));
-      st.rSame = d.rSame !== false;
+      st.rSame = d.rSame !== false; st.notStudent = d.notStudent === true;
       st.delivery = d.delivery === 'ship' ? 'ship' : 'pickup'; st.pay = d.pay === 'cash' ? 'cash' : 'transfer'; st.cashSession = typeof d.cashSession === 'string' ? d.cashSession : null; st.f = d.f || {};
     } catch (x) { /* 草稿壞掉就略過 */ }
   }
@@ -334,13 +461,14 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
   }
   function memberResultHtml() {
     if (!pcValid()) return '';
-    const pc = st.pc, list = memberList(), gp = GS.money(g('price_general', 390));
+    const pc = st.pc, list = memberList(), gp = GS.money(genPrice());
     if (pc.unverified) return `<p class="pc-note">人機驗證沒有通過，這次沒有比對會費名單，填的 ${list.length} 位都先以${GS.pn('general')} ${gp} 計算。可以關掉摘要重新整理再試；確定有繳會費的話，送出後私訊學生會，我們人工確認後幫你改。</p>`;
     const rows = pc.items.filter((it) => it.state !== 'none');
     if (!pc.reveal) return `<p class="pc-note">你填的 ${pc.members} 位繳會費同學裡，<b>${pc.matched} 位</b>符合${e(GS.pn('member'))}。${pc.limited ? '有幾位因為這個網路比對太多次，這次沒有比對，先以' + GS.pn('general') + '計算。' : ''}</p>`;
     return `<ul class="pc-list">${rows.map((it) => {
       const m = list[it.seq - 1]; const who = m ? `${e(m.name.trim())}（學號末四碼 ${e(m.sid.trim().slice(-4).toUpperCase())}）` : `第 ${it.seq} 條`;
-      const t = it.state === 'match' ? `<b class="ok">${e(GS.pn('member'))} ✓</b>` : it.state === 'limited' ? `這個網路比對太多次，先以${GS.pn('general')} ${gp} 計算` : `比對不到，以${GS.pn('general')} ${gp} 計算`;
+      const t = it.state === 'match' ? `<b class="ok">${e(GS.pn('member'))}</b>` : it.state === 'limited' ? `這個網路比對太多次，先以${GS.pn('general')} ${gp} 計算`
+        : it.state === 'used' ? `${e(GS.pn('member'))}已經用過了，以${GS.pn('general')} ${gp} 計算` : `查不到繳費紀錄，以${GS.pn('general')} ${gp} 計算`;
       return `<li><span>${who}</span><span>${t}</span></li>`;
     }).join('')}</ul>${pc.limited ? '<p class="small muted">同一個網路一小時內能比對的人數有限制，可以晚一點再試，或改用手機網路。</p>' : ''}${rows.some((it) => it.state === 'nomatch') ? '<p class="small muted">比對不到可能是學號或姓名打錯，可以關掉摘要改好再看一次；確定有繳會費的話，送出後私訊學生會，我們人工確認。</p>' : ''}`;
   }
@@ -355,7 +483,7 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
     return `<dl class="sum">
 <dt>數量</dt><dd>${p.items.length} 條${x.nMem ? `（${e(GS.pn('member'))} ${x.nMem} 條）` : ''}${edit('qty', '數量')}</dd>
 ${pcValid() ? `<dt>會費名單比對</dt><dd>${memberResultHtml()}</dd>` : ''}
-<dt>預估金額</dt><dd><b class="num" style="font-size:20px">${GS.money(x.total)}</b>　<span class="small muted">${e(x.text)}</span></dd>
+<dt>預估金額</dt><dd><b class="num" style="font-size:20px">${GS.money(x.total)}</b>　<span class="small muted">${e(x.text)}</span>${promoOk() ? `<br><span class="small">已套用優惠代碼 <b>${e(promo.code)}</b></span>` : ''}</dd>
 <dt>怎麼拿</dt><dd>${p.delivery === 'ship' ? `7-11 寄送：<b class="sysf">${e(p.shipment.store_name)}</b>（${e(p.shipment.store_id)}）${storeAddr(p.shipment.store_id)}，收件人 ${e(p.shipment.recipient_name)}` : `到學生會辦公室領，${e(pickupT)}`}${edit('delivery', '領取方式')}</dd>
 <dt>付款</dt><dd>${p.payment_method === 'transfer' ? `轉帳，送出後 ${g('transfer_hold_days', 3)} 天內（帳號後五碼 ${e(p.payer_last5)}）` : cashSlot() ? `到${e(cashSlot().place)}付現金，<b>${e(slotText(cashSlot()))}</b>` : '到辦公室付現金，預購截止前付清'}${edit('pay', '付款')}</dd>
 <dt>訂購人</dt><dd>${e(p.buyer_name)}${edit('contact', '聯絡資料')}</dd>
@@ -419,6 +547,7 @@ ${p.buyer_sid ? `<dt>學號</dt><dd><b class="num sum-big">${e(p.buyer_sid)}</b>
 
   GS.Order = {
     get cat() { return cat; }, st, estimate, memberList, validate, payload, confirmHtml, submit, setQty, precheck, errCode,
+    promo, promoOk, applyPromo, clearPromo, genPrice, listPrice, memPrice, memList, memPromo, memberOn, promoEnd, normCode,   // v12
     render(root) { Object.keys(R).forEach((k) => $$(`[data-block="${k}"]`, root).forEach(R[k])); },
     // 公用電腦：清掉草稿和這台裝置記住的訂單連結
     clearLocal() { try { localStorage.removeItem(DRAFT); localStorage.removeItem('gs_tokens'); } catch (x) { /* 無痕模式 */ } },
@@ -427,10 +556,18 @@ ${p.buyer_sid ? `<dt>學號</dt><dd><b class="num sum-big">${e(p.buyer_sid)}</b>
     init() {
       restore();
       GS.Order.render();
-      GS.Order.ready = GS.api.catalog().then((c) => { cat = c; if (GS.applyContent) GS.applyContent(c); fixChoice(); GS.Order.render(); changed(true); return c; });
+      GS.Order.ready = GS.api.catalog().then((c) => {
+        cat = c; if (GS.applyContent) GS.applyContent(c); fixChoice(); GS.Order.render(); changed(true);
+        // v12：存著的代碼再跟伺服器確認一次（可能已經過期或被後台換掉）；過期的就不算
+        if (promo.code && c.promo && c.promo.on && promo.ok) applyPromo(promo.code, 'stored');
+        else if (promo.code && !(c.promo && c.promo.on)) { promo.ok = false; savePromo(); blocks('promo').forEach(R.promo); blocks('members').forEach(R.members); paintLive(); changed(true); }
+        return c;
+      });
       return GS.Order.ready;
     },
     ready: Promise.resolve(null),
+    // 12/13：開賣倒數到 0 時重新讀開賣狀態。只更新同一個 catalog 物件，不重畫表單（填到一半的內容不動）
+    refresh() { return GS.api.catalog().then((c) => { if (cat) Object.assign(cat, c); else cat = c; changed(false); return cat; }); },
     closedText() {
       if (!cat || cat.is_open) return '';
       if (cat.paused) return cat.pause_message || '預購暫停接單中，請稍後再來。下過訂單的人可以查訂單看進度。';

@@ -88,7 +88,9 @@
   // ---------- 學號、手機（12/9 會長：學號、Email、手機都要即時檢查，不然信寄不出去、學生證掃不到、電話打不通）----------
   // 目前的學年度（8 月起算新學年）；學號前 3 碼是入學學年度
   GS.rocYear = (d = new Date()) => d.getFullYear() - 1911 - (d.getMonth() < 7 ? 1 : 0);
-  const SID_RE = /^\d{3}[0-9A-Z]{6}$/;   // 9 碼；少數學程第 4、5 碼是英文字母（例如 114ZU0001）
+  // 9 碼；少數學程第 4、5 碼是英文字母（例如 114ZU0001）。12/13 范魁：創國學院是 8 碼（例如 111ZU001）
+  const SID9 = /^\d{3}[0-9A-Z]{6}$/, SID_ICI = /^\d{3}[A-Z]{2}\d{3}$/;
+  const SID_RE = { test: (v) => SID9.test(v) || SID_ICI.test(v) };
   GS.normSid = (raw) => String(raw || '').normalize('NFKC').replace(/\s+/g, '').toUpperCase();
   // 回傳 {} 空白、{ok}、{block,msg}、{warn,msg}；short 代表還沒打完（打字時先不提示）、now 代表打字時就要提示
   GS.sidCheck = (raw) => {
@@ -96,7 +98,11 @@
     if (!v) return {};
     if (/[^0-9A-Z]/.test(v)) return { block: true, now: true, msg: '學號只有數字和英文字母，不要加符號' };
     if (!/^\d{0,3}$/.test(v.slice(0, 3))) return { block: true, now: true, msg: '學號前 3 碼是入學學年度，都是數字，例如 112' };
-    if (v.length < 9) return { block: true, short: true, msg: `政大學號是 9 碼，這裡是 ${v.length} 碼，少了 ${9 - v.length} 碼` };
+    if (v.length < 9 && !SID_ICI.test(v)) {
+      // 第 4 碼是英文字母的（創國學院）是 8 碼
+      const want = /^\d{3}[A-Z]/.test(v) && v.length < 8 ? 8 : 9;
+      return { block: true, short: true, msg: want === 8 ? `創國學院的學號是 8 碼，這裡是 ${v.length} 碼，少了 ${8 - v.length} 碼` : `政大學號是 9 碼（創國學院 8 碼），這裡是 ${v.length} 碼，少了 ${9 - v.length} 碼` };
+    }
     if (v.length > 9) return { block: true, now: true, msg: `政大學號是 9 碼，這裡是 ${v.length} 碼，多了 ${v.length - 9} 碼` };
     const y = +v.slice(0, 3), m = new Date().getMonth(), max = GS.rocYear() + (m === 5 || m === 6 ? 1 : 0);
     if (y > max) return { block: true, now: true, msg: `學號前 3 碼是入學學年度，${v.slice(0, 3)} 學年度還沒到，再對照學生證看一次` };
@@ -224,10 +230,10 @@
     if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(dom)) return { block: true, short: true, msg: 'Email 的 @ 後面好像不完整，再看一次' };
     const sidLike = SID_RE.test(L), school = SCHOOL.includes(dom);
     if (MAIL_BAD[dom]) { const d = MAIL_BAD[dom]; return { block: true, fix: `${d === 'g.nccu.edu.tw' && sid && !sidLike ? sid.toLowerCase() : local}@${d}`, msg: `@ 後面打錯了，應該是 ${d}` }; }
-    // 學校信箱：帳號就是 9 碼學號
+    // 學校信箱：帳號就是學號（9 碼；創國學院 8 碼）
     if (dom === 'g.nccu.edu.tw' || (dom === 'nccu.edu.tw' && /^\d+$/.test(local))) {
       if (!sidLike) {
-        const why = /^\d+$/.test(local) ? `學校信箱的帳號是 9 碼學號，這裡是 ${local.length} 碼` : '學校信箱（g.nccu.edu.tw）的帳號就是學號';
+        const why = /^\d+$/.test(local) ? `學校信箱的帳號是學號（9 碼），這裡是 ${local.length} 碼` : '學校信箱（g.nccu.edu.tw）的帳號就是學號';
         return sid ? { warn: true, fix: `${sid.toLowerCase()}@${dom}`, msg: why } : { warn: true, msg: why + '，再看一次？' };
       }
       const yc = GS.sidCheck(L);
@@ -504,6 +510,10 @@
     // 12/9 會長：之後可能不開放付現金 → 付款那句照後台「開賣設定 → 領取和付款方式」的開關寫
     const tr = !cat || cat.transfer_enabled !== false, cash = !cat || cat.cash_enabled !== false;
     const noApp = '請用銀行或郵局帳戶轉帳，不要用街口、LINE Pay。';
+    // v12（12/13 會長）：優惠代碼。預購價改代碼價；23:47 起會費優惠價也折（後台有填代碼會費價時）；下單後付款前也可以在「我的訂單」補輸入，已經轉帳的不退差額
+    const pr = cat && cat.promo, pEnd = pr && pr.until ? GS.dt(new Date(Date.parse(pr.until) - 60000).toISOString()) : '';
+    const memP = mem && pr && pr.member_price != null && cat && pr.member_price < cat.price_member;
+    const promoLine = pr && pr.set && pr.price != null ? `<li>優惠代碼${pEnd ? `（${pEnd} 前有效）` : ''}：${GS.pn('general')} ${GS.money(cat ? cat.price_general : pr.price)} 改成 ${GS.money(pr.price)}${memP ? `、${e(GS.pn('member'))} ${GS.money(cat.price_member)} 改成 ${GS.money(pr.member_price)}` : mem ? `；${e(GS.pn('member'))}不用代碼` : ''}。下單後、轉帳前也可以在「我的訂單」補輸入；<b>已經照原本金額轉帳的，不退差額</b>。</li>` : '';
     const payLine = tr && cash ? `送出後 ${hold} 天內轉帳到學生會郵局帳戶，或選一個時段到辦公室付現金。${noApp}期限內沒付款，訂單會取消。`
       : tr ? `送出後 ${hold} 天內轉帳到學生會郵局帳戶。${noApp}期限內沒付款，訂單會取消。`
       : '送出時選一個時段，到辦公室付現金。預購截止前沒付款，訂單會取消。';
@@ -511,6 +521,7 @@
 <section class="terms-sec" id="t-price"><h3>價格和付款</h3>
 <ul>
 <li>${GS.pn('general')} ${gen}；7-11 寄送每筆加運費 ${fee}。${maxq ? `一筆最多 ${maxq} 條。` : ''}</li>
+${promoLine}
 ${mem ? `<li>${e(GS.pn('member'))} ${GS.money(cat ? cat.price_member : 340)}：有繳會費的同學每人 1 條，學號和姓名要對得上會費名單；到辦公室領或寄送都可以。</li>` : ''}
 <li>${payLine}</li>
 </ul></section>
@@ -523,7 +534,7 @@ ${mem ? `<li>${e(GS.pn('member'))} ${GS.money(cat ? cat.price_member : 340)}：�
 
 <section class="terms-sec" id="t-return"><h3>取消和退貨</h3>
 <ul>
-<li>預購截止前可以取消，已付款的全額退款。截止、向廠商下單後就不能取消。</li>
+<li>預購截止${close ? `（${close}）` : ''}前可以取消、申請退款，退款依實際支付的金額退還${pd.refundFeeNote ? `（${e(pd.refundFeeNote)}）` : ''}。截止、向廠商下單後就不能取消。</li>
 <li>收到後 7 天內可以退貨，不用說明理由，請保持完整、沒有弄髒；寄回的運費由學生會付，收到退貨後 15 天內退款。</li>
 <li>有瑕疵或和說明不符，請盡快告訴我們，換新或退款。</li>
 <li>頁面上的圖是示意圖，顏色和光澤以實物為準。</li>
