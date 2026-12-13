@@ -111,7 +111,8 @@
     // 12/9 會長同意 GPT 的建議：成團條件和領取時間放在價格旁（領取時間跨年寫年份；在後台「開賣設定」改）
     $('#m-pick').innerHTML = GS.Info.pickupShort(cat);
     $("#m-thr").textContent = `滿 ${cat.threshold} 條`; $('#m-terms-d').hidden = false;
-    $('#m-terms').innerHTML = [`滿 ${cat.threshold} 條才製作`, `辦公室領取${GS.Info.pickupText(cat)}`, '沒成團全額退款'].map((t, i, a) => `<span>${GS.esc(t)}${i < a.length - 1 ? '｜' : ''}</span>`).join(''); $('#m-terms').hidden = false;
+    // 12/14 審查：「｜」放在每段前面，行首那一根由 CSS 裁掉（之前放在後面，折行時會掛在行尾）
+    $('#m-terms').innerHTML = `<span class="tw">${[`滿 ${cat.threshold} 條才製作`, `辦公室領取${GS.Info.pickupText(cat)}`, '沒成團全額退款'].map((t) => `<span>${GS.esc(t)}</span>`).join('')}</span>`; $('#m-terms').hidden = false;
     $('#pp-mem').textContent = GS.money(cat.price_member); $('#pp-gen').textContent = GS.money(cat.price_general);
     paintGen(false);
     // v12（12/13 會長）：私訊連結帶 ?code=NCCUSA27 → 自動填入、播切換動畫（存在這台裝置，週二點開、週四回來還在）。網址上的代碼拿掉

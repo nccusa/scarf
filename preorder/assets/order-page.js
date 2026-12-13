@@ -245,6 +245,10 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
     // 取消
     if (o.can_cancel) {
       html += `<section class="sec no-print"><button type="button" class="linkbtn" id="cancel">取消這筆訂單</button><span class="small muted">　付款前可以自己取消，${e(GS.pn('member'))}的額度會釋出。</span></section>`;
+    } else if (['paid', 'reported'].includes(o.status) && !o.producing_at && !(cat && cat.preorder_close_at && Date.now() >= Date.parse(cat.preorder_close_at))) {
+      // 12/14 審查：須知寫截止前可以取消退款，但付款後頁面上沒有取消按鈕 → 寫清楚怎麼申請
+      const sl = C.seller || {}, end = cat && cat.preorder_close_at ? GS.dt(cat.preorder_close_at) : '預購截止';
+      html += `<section class="sec no-print"><p class="small muted">已付款的訂單要取消、退款，請在 ${e(end)} 前私訊 IG ${e(sl.instagram || '@nccu_sa')}${sl.email ? ` 或寄信到 ${e(sl.email)}` : ''}，附上訂單編號。</p></section>`;
     }
     if (o.is_test && pending && GS.api.isTest) {
       html += `<section class="sec no-print"><button type="button" class="btn btn-ghost" id="testpay">模擬付款（測試用）</button></section>`;

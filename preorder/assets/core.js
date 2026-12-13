@@ -126,7 +126,7 @@
       else if (x && x.state === 'nomatch') { html = `查不到這位的繳費紀錄，這條算${e(GS.pn('general'))}`; cls = 'warn'; }
       else if (x && x.state === 'used') { html = `這位的${e(GS.pn('member'))}已經用過了，這條算${e(GS.pn('general'))}`; cls = 'warn'; }
       else if (x && x.state === 'limited') html = '這個網路比對太多次，按「看訂單摘要」時再比對';
-      else if (x && x.state === 'needcaptcha') html = '完成表單最下面的人機驗證後，會自動比對 <button type="button" class="linkbtn small" data-ts-go>去驗證</button>';
+      else if (x && x.state === 'needcaptcha') html = '往下填完資料並完成底部人機驗證後，會自動顯示比對結果';   // 12/14 審查：拿掉「去驗證」，不要把還沒填完的人傳送到表單最底下
       else if (x && x.state === 'unverified') html = '人機驗證沒有通過，按「看訂單摘要」時再比對';
       if (sid) seen.add(sid);
       box.className = 'mem-live small' + (cls ? ' ' + cls : ''); box.innerHTML = html; box.hidden = !html;
@@ -145,6 +145,8 @@
     if (st.pay === 'cash' && cat.cash_enabled === false) st.pay = 'transfer';
   }
   const maxQty = () => g('max_qty_per_order', null) || HARD_MAX;
+  const memMax = () => Math.max(1, Math.min(50, Number(g('max_members_per_order', 10)) || 10));
+  const memStash = [];   // 數量調低時收起來的繳會費同學
   // 填了學號和姓名的會員（同一個學號只算一次）
   function memberList() {
     const seen = new Set();
@@ -192,8 +194,10 @@
     members(el) {
       const mp = GS.money(memPrice()), gp = GS.money(genPrice());
       if (!memberOn()) { const t = GS.tx('formNoMember', cat); el.innerHTML = t ? `<p class="small muted">${e(t)}</p>` : ''; return; }
-      const room = Math.min(st.qty, 50);
-      while (st.members.length > Math.max(1, room)) st.members.pop();
+      // 12/14 審查：數量調低時把多出來的同學先收起來（不刪），數量加回來再放回去；一筆最多幾位照後台設定（預設 10）
+      const room = Math.min(st.qty, memMax());
+      while (st.members.length > Math.max(1, room)) { const m = st.members.pop(); if (m.sid.trim() || m.name.trim()) memStash.push(m); }
+      while (memStash.length && st.members.length < room) st.members.push(memStash.pop());
       const info = GS.Info && GS.Info.memberInfo();
       const save1 = genPrice() - memPrice();   // v12：照現在的價格算（沒代碼 440→390、有代碼 390→340，都是少 50）
       const use = `<label class="check mem-use"><input type="checkbox" id="m-use"${st.memUse ? ' checked' : ''}><span><b>我有繳會費，要用${e(GS.pn('member'))}</b>${save1 > 0 ? `<small>（每條少 ${GS.money(save1)}）</small>` : ''}</span></label>`;
@@ -207,7 +211,7 @@
 ${st.members.map((m, i) => `<div class="row2 mem-row"><div class="field"><label for="m-sid-${i}">${i ? `第 ${i + 1} 位繳會費同學的學號` : '繳會費同學的學號'}</label><input class="input" id="m-sid-${i}" data-i="${i}" data-k="sid" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${e(m.sid)}"></div>
 <div class="field"><label for="m-name-${i}">繳會費同學的姓名</label><input class="input" id="m-name-${i}" data-i="${i}" data-k="name" maxlength="20" autocomplete="off" value="${e(m.name)}">${i ? `<button type="button" class="linkbtn small mem-del" data-del="${i}">拿掉這位</button>` : ''}</div>
 <p class="mem-live small" id="m-live-${i}" aria-live="polite" hidden></p></div>`).join('')}
-${st.members.length < room ? `<button type="button" class="linkbtn small" data-add>＋幫其他繳會費的同學一起買，再加一位</button>` : ''}</div>`;
+${st.members.length < room ? `<button type="button" class="linkbtn small" data-add>＋幫其他繳會費的同學一起買，再加一位</button>` : st.qty > memMax() && st.members.length >= memMax() ? `<p class="small muted mem-max">一筆最多填 ${memMax()} 位繳會費同學，其他同學請分開下單。</p>` : ''}</div>`;
       el.querySelector('#m-use').addEventListener('change', (ev) => { st.memUse = ev.target.checked; if (!st.memUse) clearAuto(); blocks('members').forEach(R.members); changed(true); });
       el.querySelectorAll('.mem input[data-k=sid]').forEach((inp) => GS.liveSid(inp, (v) => { st.members[+inp.dataset.i].sid = v; save(); paintLive(); liveQueue(); }));
       el.querySelectorAll('.mem input').forEach((inp) => inp.addEventListener('input', () => {
@@ -524,7 +528,6 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
   }
   // 驗證出錯：最多自動重試 3 次（12/14 會長：不要無限重來）；成功一次就歸零
   let tsErr = 0;
-  document.addEventListener('click', (ev) => { if (ev.target.closest && ev.target.closest('[data-ts-go]')) { const c = $('#captcha'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
   window.gsTsOk = (t) => { tsErr = 0; if (typeof t === 'string') tsToken = t; liveRetry(); };
   window.gsTsExpired = () => { captchaReset(); };
   window.gsTsError = () => { if (tsErr < 3) { tsErr += 1; setTimeout(captchaReset, 3000); } return true; };
@@ -628,7 +631,7 @@ ${p.buyer_sid ? `<dt>學號</dt><dd><b class="num sum-big">${e(p.buyer_sid)}</b>
     render(root) { Object.keys(R).forEach((k) => $$(`[data-block="${k}"]`, root).forEach(R[k])); },
     // 公用電腦：清掉草稿和這台裝置記住的訂單連結
     // 12/14：優惠代碼（gs_promo_v1）也一起清
-    clearLocal() { try { localStorage.removeItem(DRAFT); localStorage.removeItem('gs_tokens'); localStorage.removeItem(PROMO); } catch (x) { /* 無痕模式 */ } promo.code = ''; promo.ok = false; },
+    clearLocal() { try { localStorage.removeItem(DRAFT); localStorage.removeItem('gs_tokens'); localStorage.removeItem(PROMO); } catch (x) { /* 無痕模式 */ } promo.code = ''; promo.ok = false; memStash.length = 0; },
     onChange(fn) { subs.push(fn); },
     // 讀規則；回傳 catalog（讀不到時丟錯）
     init() {

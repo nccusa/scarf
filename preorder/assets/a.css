@@ -18,7 +18,8 @@ html.snap-intro{scroll-snap-type:y proximity}
 /* 12/8：「預購截止」原本排在中間那欄的右半，剛好壓在假人台頭上；改成兩行都靠左、疊在黑條下面 */
 .mid{position:relative;z-index:0;padding-top:clamp(16px,4vw,60px);display:grid;gap:12px;grid-template-columns:minmax(0,1fr);max-width:300px}
 /* 12/14 會長：左上角的字疊在背景柔光箱、燈架上看不清楚 → 和右下角價格區一樣，後面墊一層淡淡的白色柔光（不加框） */
-.mid::before{content:"";position:absolute;z-index:-1;inset:-30px -60px -50px -70px;background:radial-gradient(closest-side,rgba(255,255,255,.88),rgba(255,255,255,.62) 55%,rgba(255,255,255,0));pointer-events:none}
+/* 12/14 02:46 審查：圓形白光壓在深色柔光箱上像一團霧 → 改成從畫面左上角慢慢變淡（像燈光的亮部），沒有看得出來的邊；字本身不加光暈（第一屏字不發光） */
+@media (min-width:900px){.pin::before{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;background:radial-gradient(ellipse min(640px,60vw) min(470px,62vh) at 0 0,rgba(255,255,255,.86),rgba(255,255,255,.7) 35%,rgba(255,255,255,.35) 65%,rgba(255,255,255,0))}}
 .mid .bar{grid-column:1/-1;height:14px;background:var(--ink);max-width:300px}
 .sa-cap{display:flex;gap:10px;align-items:flex-start}
 .sa-cap img{height:30px;width:auto;flex:none}
@@ -58,7 +59,10 @@ html.snap-intro{scroll-snap-type:y proximity}
 .meta dd small{font:400 13px var(--sans);color:var(--muted);margin-left:4px}
 .m-prog{grid-column:1/-1;padding-top:2px}
 .m-terms{display:none;margin:4px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)}
-.m-terms span{display:inline-block}  /* 換行時整段一起換，不會讓「｜」落在行首 */  /* 12/9 手機第一屏：成團條件和領取時間 */
+.m-terms{overflow:hidden}
+.m-terms .tw{display:block;margin-left:-1em}  /* 12/14：每段前面一根「｜」，行首那根落在左邊 1em 裡被裁掉，行尾不會掛著 */
+.m-terms .tw>span{display:inline-block}  /* 換行時整段一起換 */
+.m-terms .tw>span::before{content:"｜";display:inline-block;width:1em;text-align:center}  /* 12/9 手機第一屏：成團條件和領取時間 */
 .h-prog{display:none;max-width:22em}
 @media (max-width:899px),(max-aspect-ratio:13/10){
   .hero{background:var(--white)}
