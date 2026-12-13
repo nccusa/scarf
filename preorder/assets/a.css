@@ -16,7 +16,9 @@ html.snap-intro{scroll-snap-type:y proximity}
 .toprow{position:relative;z-index:3;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:28px;align-items:start}
 /* 12/8 20:44 會長：第一屏的 1927／2027 年份大字拿掉（之前試過白色光暈、細白邊都不好看） */
 /* 12/8：「預購截止」原本排在中間那欄的右半，剛好壓在假人台頭上；改成兩行都靠左、疊在黑條下面 */
-.mid{padding-top:clamp(16px,4vw,60px);display:grid;gap:12px;grid-template-columns:minmax(0,1fr);max-width:300px}
+.mid{position:relative;z-index:0;padding-top:clamp(16px,4vw,60px);display:grid;gap:12px;grid-template-columns:minmax(0,1fr);max-width:300px}
+/* 12/14 會長：左上角的字疊在背景柔光箱、燈架上看不清楚 → 和右下角價格區一樣，後面墊一層淡淡的白色柔光（不加框） */
+.mid::before{content:"";position:absolute;z-index:-1;inset:-30px -60px -50px -70px;background:radial-gradient(closest-side,rgba(255,255,255,.88),rgba(255,255,255,.62) 55%,rgba(255,255,255,0));pointer-events:none}
 .mid .bar{grid-column:1/-1;height:14px;background:var(--ink);max-width:300px}
 .sa-cap{display:flex;gap:10px;align-items:flex-start}
 .sa-cap img{height:30px;width:auto;flex:none}
@@ -48,11 +50,11 @@ html.snap-intro{scroll-snap-type:y proximity}
 .m-cap{display:none;gap:8px;align-items:center;font-size:12.5px;color:var(--ink-2)}
 .m-cap img{height:22px;width:auto}
 .hcta{display:flex;flex-wrap:wrap;gap:10px 12px}
-.meta{position:relative;z-index:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 28px;justify-self:end;width:min(100%,400px);margin:0;padding-right:clamp(0px,6vw,96px)}
+.meta{position:relative;z-index:0;display:grid;grid-template-columns:repeat(2,max-content);gap:16px 32px;justify-self:end;margin:0;padding-right:clamp(0px,6vw,96px)}   /* 12/14：套代碼後「$390 $340 每人 1 條」不折行，欄寬跟著內容 */
 /* 右下的價格壓在燈架上不好讀：後面墊一層很淡、沒有邊的白光，看起來像地板反光 */
 .meta::before{content:"";position:absolute;z-index:-1;inset:-70px -40px -40px -80px;background:radial-gradient(closest-side,rgba(255,255,255,.9),rgba(255,255,255,.7) 50%,rgba(255,255,255,0));pointer-events:none}
 .meta dt{font-size:12.5px;color:var(--muted)}
-.meta dd{margin:0;font:800 22px/1.2 var(--grot);letter-spacing:-.01em}
+.meta dd{margin:0;font:800 22px/1.2 var(--grot);letter-spacing:-.01em;white-space:nowrap}
 .meta dd small{font:400 13px var(--sans);color:var(--muted);margin-left:4px}
 .m-prog{grid-column:1/-1;padding-top:2px}
 .m-terms{display:none;margin:4px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)}

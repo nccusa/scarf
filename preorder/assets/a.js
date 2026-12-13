@@ -78,7 +78,7 @@
 <p>在學生會 IG 公布影片留言就領得到（${e(O.promoEnd())} 前有效）。輸入後，${parts.join('、')}，這筆一共少 <b>${GS.money(save)}</b>。</p>
 <div class="promo-row"><input class="input promo-in" id="ask-code" maxlength="30" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="優惠代碼" value="${e(O.promo.code)}"><button type="button" class="btn btn-primary" data-r="apply">套用</button></div>
 <p class="err" id="ask-err" role="alert" hidden></p>
-<div class="row"><button type="button" class="btn btn-ghost" data-r="skip">忍痛放棄，用 ${GS.money(x.total)} 結帳</button></div>`;
+<div class="row"><button type="button" class="btn btn-ghost" data-r="skip">不用代碼，直接以 ${GS.money(x.total)} 結帳</button></div>`;
       document.body.appendChild(d);
       const inp = d.querySelector('#ask-code'), er = d.querySelector('#ask-err'), ap = d.querySelector('[data-r=apply]');
       const done = (v) => { d.close(); d.remove(); res(v); };

@@ -67,12 +67,13 @@
   const liveKey = (m) => GS.normSid(m.sid) + '|' + m.name.trim();
   // 12/14 01:12 會長實測：輸入中（中文選字停頓）就比對會一直用掉人機驗證和每小時次數。改成姓名欄離開（change／blur，選字完成後）才比對；
   // 人機驗證的驗證碼一次只給一個人用（和「看訂單摘要」、送出排隊）；還沒有驗證碼（要先點下面的驗證）就先等，驗證完成會自動比對
-  let liveTimer = 0, liveBusy = false;
+  let liveTimer = 0, liveBusy = false, liveAgain = false;
   function liveQueue() {
     clearTimeout(liveTimer);
     liveTimer = setTimeout(async () => {
-      if (!memberUse() || liveBusy) return;
-      liveBusy = true;
+      if (!memberUse()) return;
+      if (liveBusy) { liveAgain = true; return; }   // 12/14：比對中又有新的要求（例如驗證剛好完成）就排著，跑完再來一次，不丟掉
+      liveBusy = true; liveAgain = false;
       try {
         for (const m of st.members) {
           const k = liveKey(m), old = live.get(k);
@@ -87,8 +88,22 @@
           } catch (x) { live.delete(k); }
           paintLive(); changed(false);
         }
-      } finally { liveBusy = false; }
+      } finally {
+        liveBusy = false;
+        if (liveAgain) { liveAgain = false; liveRetry(); }
+        tsWatch();
+      }
     }, 120);
+  }
+  // 12/14 會長實測「完成驗證還沒自動比對」：除了驗證完成的通知（gsTsOk），等驗證的期間每秒也看一次有沒有驗證碼，有了就接著比對
+  let tsTimer = 0;
+  function tsWatch() {
+    clearInterval(tsTimer);
+    if (![...live.values()].some((v) => v.state === 'needcaptcha')) return;
+    tsTimer = setInterval(() => {
+      if (![...live.values()].some((v) => v.state === 'needcaptcha')) { clearInterval(tsTimer); return; }
+      if (tsToken || (window.turnstile && window.turnstile.getResponse())) { clearInterval(tsTimer); liveRetry(); }
+    }, 1000);
   }
   // 人機驗證完成（拿到新的驗證碼）：等著的那幾位接著比對
   function liveRetry() {
@@ -111,9 +126,8 @@
       else if (x && x.state === 'nomatch') { html = `查不到這位的繳費紀錄，這條算${e(GS.pn('general'))}`; cls = 'warn'; }
       else if (x && x.state === 'used') { html = `這位的${e(GS.pn('member'))}已經用過了，這條算${e(GS.pn('general'))}`; cls = 'warn'; }
       else if (x && x.state === 'limited') html = '這個網路比對太多次，按「看訂單摘要」時再比對';
-      else if (x && x.state === 'needcaptcha') html = '完成表單最下面的人機驗證後，會自動比對';
+      else if (x && x.state === 'needcaptcha') html = '完成表單最下面的人機驗證後，會自動比對 <button type="button" class="linkbtn small" data-ts-go>去驗證</button>';
       else if (x && x.state === 'unverified') html = '人機驗證沒有通過，按「看訂單摘要」時再比對';
-      else if (x && x.state === 'unverified') html = '按「看訂單摘要」時比對';
       if (sid) seen.add(sid);
       box.className = 'mem-live small' + (cls ? ' ' + cls : ''); box.innerHTML = html; box.hidden = !html;
     });
@@ -185,7 +199,7 @@
       const use = `<label class="check mem-use"><input type="checkbox" id="m-use"${st.memUse ? ' checked' : ''}><span><b>我有繳會費，要用${e(GS.pn('member'))}</b>${save1 > 0 ? `<small>（每條少 ${GS.money(save1)}）</small>` : ''}</span></label>`;
       if (!st.memUse) {
         el.innerHTML = use;
-        el.querySelector('#m-use').addEventListener('change', (ev) => { st.memUse = ev.target.checked; blocks('members').forEach(R.members); changed(true); if (st.memUse) { const n = $('#m-sid-0'); if (n) n.focus(); } });
+        el.querySelector('#m-use').addEventListener('change', (ev) => { st.memUse = ev.target.checked; if (!st.memUse) clearAuto(); blocks('members').forEach(R.members); changed(true); if (st.memUse) { const n = $('#m-sid-0'); if (n) n.focus(); } });
         return;
       }
       el.innerHTML = use + `<div class="mem"><p class="mem-h"><b>${e(GS.pn('member'))} ${mp}</b>　${e(GS.tx('formMember', cat))}</p>
@@ -194,7 +208,7 @@ ${st.members.map((m, i) => `<div class="row2 mem-row"><div class="field"><label 
 <div class="field"><label for="m-name-${i}">繳會費同學的姓名</label><input class="input" id="m-name-${i}" data-i="${i}" data-k="name" maxlength="20" autocomplete="off" value="${e(m.name)}">${i ? `<button type="button" class="linkbtn small mem-del" data-del="${i}">拿掉這位</button>` : ''}</div>
 <p class="mem-live small" id="m-live-${i}" aria-live="polite" hidden></p></div>`).join('')}
 ${st.members.length < room ? `<button type="button" class="linkbtn small" data-add>＋幫其他繳會費的同學一起買，再加一位</button>` : ''}</div>`;
-      el.querySelector('#m-use').addEventListener('change', (ev) => { st.memUse = ev.target.checked; blocks('members').forEach(R.members); changed(true); });
+      el.querySelector('#m-use').addEventListener('change', (ev) => { st.memUse = ev.target.checked; if (!st.memUse) clearAuto(); blocks('members').forEach(R.members); changed(true); });
       el.querySelectorAll('.mem input[data-k=sid]').forEach((inp) => GS.liveSid(inp, (v) => { st.members[+inp.dataset.i].sid = v; save(); paintLive(); liveQueue(); }));
       el.querySelectorAll('.mem input').forEach((inp) => inp.addEventListener('input', () => {
         st.members[+inp.dataset.i][inp.dataset.k] = inp.value; err(inp, null);
@@ -364,6 +378,8 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
   }
   // 12/14 Ant 建議、會長同意：有繳會費的同學自己買，第 3 步的姓名、學號還空著（或還是上次帶入的）就帶入第 1 步第一位的資料，
   // 旁邊提醒「幫別人買的話請改成你自己的」；同學自己改過就不再蓋掉
+  // 取消勾「我有繳會費」：帶入的提示拿掉（帶入的字留著，同學自己決定要不要改）
+  function clearAuto() { st.auto = { name: '', sid: '' }; const h = $('#b-auto'); if (h) h.hidden = true; }
   function autoBuyer() {
     const m = memberUse() && st.members[0];
     const nm = m ? m.name.trim() : '', sid = m && GS.sidCheck(m.sid).ok ? GS.normSid(m.sid) : '';
@@ -485,19 +501,18 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
   // ---------- 人機驗證（Turnstile）：每次比對、送出都要一個新的驗證碼 ----------
   // 12/14：驗證碼只能用一次，即時比對、看摘要、送出排隊拿（withCaptcha）；過期（停留超過 5 分鐘）會自動重新驗證
   const tsWanted = () => !!(C.turnstileSiteKey && C.backend === 'supabase');
+  let tsToken = '';   // 驗證完成時 Turnstile 交給 gsTsOk 的驗證碼（一次只能用一次）
   async function captchaToken(wait) {
     if (!tsWanted()) return '';
     const end = Date.now() + (wait || 10000);
     while (Date.now() < end) {
-      if (window.turnstile) {
-        try { if (window.turnstile.isExpired && window.turnstile.isExpired()) window.turnstile.reset(); } catch (x) { /* 還沒畫好 */ }
-        const t = window.turnstile.getResponse(); if (t) return t;
-      }
+      const t = tsToken || (window.turnstile ? window.turnstile.getResponse() : '');
+      if (t) return t;
       await new Promise((r) => setTimeout(r, 250));
     }
     return '';
   }
-  function captchaReset() { try { if (window.turnstile) window.turnstile.reset(); } catch (x) { /* 沒有載入 */ } }
+  function captchaReset() { tsToken = ''; try { if (window.turnstile) window.turnstile.reset(); } catch (x) { /* 沒有載入 */ } }
   let tsLock = Promise.resolve();
   function withCaptcha(fn, wait) {
     const run = tsLock.then(async () => {
@@ -507,9 +522,12 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
     tsLock = run.then(() => {}, () => {});
     return run;
   }
-  window.gsTsOk = () => { liveRetry(); };
+  // 驗證出錯：最多自動重試 3 次（12/14 會長：不要無限重來）；成功一次就歸零
+  let tsErr = 0;
+  document.addEventListener('click', (ev) => { if (ev.target.closest && ev.target.closest('[data-ts-go]')) { const c = $('#captcha'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
+  window.gsTsOk = (t) => { tsErr = 0; if (typeof t === 'string') tsToken = t; liveRetry(); };
   window.gsTsExpired = () => { captchaReset(); };
-  window.gsTsError = () => { setTimeout(captchaReset, 3000); return true; };
+  window.gsTsError = () => { if (tsErr < 3) { tsErr += 1; setTimeout(captchaReset, 3000); } return true; };
 
   // ---------- 看訂單摘要時的會費名單比對 ----------
   async function precheck() {
