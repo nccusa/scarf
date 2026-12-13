@@ -78,7 +78,7 @@
   };
   // 測試環境的後台身分（90_test_seed.sql 建的「測試管理員」）
   const TEST_ADMIN = '00000000-0000-4000-8000-00000000a001';
-  const TEST_DB = 'idb://gs-preorder-test-v25';
+  const TEST_DB = 'idb://gs-preorder-test-v26';
   let dbPromise = null;
   // PGlite 的程式和資料都放在網站自己的資料夾。pglite.data 包在 pglite-data.wasm 的自訂區段裡
   //（預覽頁不服務 .data 副檔名，見 tools/pack_data_wasm.py），這裡取回來交給 PGlite。
@@ -115,7 +115,7 @@
         // 自動化測試（Playwright 等，navigator.webdriver）預設不套，舊的網頁測試照 390 算；要測代碼的測試在 localStorage 放 gs_trial_promo=1
         let trial = !navigator.webdriver;
         try { if (localStorage.getItem('gs_trial_promo') === '1') trial = true; } catch (e) { /* 無痕模式 */ }
-        if (trial) await db.exec("update gs.settings set price_general = 440, price_member = 390, promo_code = 'NCCUSA27', promo_price = 390, promo_member_price = 340, promo_until = '2026-12-28 00:00:00+08', preorder_open_at = '2026-12-17 12:00:00+08', preorder_close_at = '2027-01-06 23:59:00+08' where id = 1");
+        if (trial) await db.exec("update gs.settings set price_general = 440, price_member = 390, promo_code = 'NCCUSA27', promo_price = 390, promo_member_price = 340, promo_until = '2026-12-28 00:00:00+08', preorder_open_at = '2026-12-17 12:00:00+08', preorder_close_at = '2027-01-06 23:59:00+08', cash_enabled = false where id = 1");
       }
       return db;
     })();

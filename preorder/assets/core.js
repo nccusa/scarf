@@ -34,6 +34,7 @@
   const memPromo = () => promoInfo().member_price != null && promoInfo().member_price < memList();   // 代碼也折會費優惠價
   // 代碼到期：資料庫存「這一刻起失效」（例如 12/28 00:00），頁面寫前一分鐘（12/27 23:59）
   const promoEnd = () => (promoInfo().until ? GS.dt(new Date(Date.parse(promoInfo().until) - 60000).toISOString()) : '');
+  const promoEndShort = () => { if (!promoInfo().until) return ''; const x = new Date(Date.parse(promoInfo().until) - 60000).toISOString(); return GS.md(x) + GS.time(x); };   // 12/27（日）23:59
   const promoWhy = (r) => (r === 'expired' ? `這個代碼已經在 ${promoEnd()} 結束了` : r === 'off' ? '目前沒有優惠代碼活動' : '代碼不正確，請再確認一次');
   // 套用：資料庫驗過才算（網頁不知道代碼是什麼）。from＝哪裡套的（GA 用：field 欄位、link 私訊連結、popup 摘要前的視窗、stored 存著的）
   async function applyPromo(raw, from) {
@@ -64,24 +65,36 @@
   // 每一位的學號和姓名都填好，就問伺服器一次：有繳／查不到／已經用過。不說學號錯還是姓名錯（免得有人一個一個試）
   const live = new Map();   // 'SID|姓名' → { state } 或 { busy }
   const liveKey = (m) => GS.normSid(m.sid) + '|' + m.name.trim();
-  let liveTimer = 0;
+  // 12/14 01:12 會長實測：輸入中（中文選字停頓）就比對會一直用掉人機驗證和每小時次數。改成姓名欄離開（change／blur，選字完成後）才比對；
+  // 人機驗證的驗證碼一次只給一個人用（和「看訂單摘要」、送出排隊）；還沒有驗證碼（要先點下面的驗證）就先等，驗證完成會自動比對
+  let liveTimer = 0, liveBusy = false;
   function liveQueue() {
     clearTimeout(liveTimer);
     liveTimer = setTimeout(async () => {
-      if (!memberUse()) return;
-      for (const m of st.members) {
-        const k = liveKey(m);
-        if (!m.name.trim() || !GS.sidCheck(m.sid).ok || live.has(k)) continue;
-        live.set(k, { busy: true }); paintLive();
-        try {
-          const r = await GS.api.memberLive(GS.normSid(m.sid), m.name.trim(), await captchaToken());
-          captchaReset();
-          live.set(k, { state: (r && r.state) || 'unverified' });
-          GS.track('member_live', { result: (r && r.state) || 'unknown' });
-        } catch (x) { live.delete(k); captchaReset(); }
-        paintLive(); changed(false);
-      }
-    }, 700);
+      if (!memberUse() || liveBusy) return;
+      liveBusy = true;
+      try {
+        for (const m of st.members) {
+          const k = liveKey(m), old = live.get(k);
+          if (!m.name.trim() || !GS.sidCheck(m.sid).ok) continue;
+          if (old && !(old.state === 'needcaptcha' || (old.state === 'unverified' && old.n < 2 && old.retry))) continue;
+          live.set(k, { busy: true }); paintLive();
+          try {
+            const r = await withCaptcha((t) => (tsWanted() && !t ? { state: 'needcaptcha' } : GS.api.memberLive(GS.normSid(m.sid), m.name.trim(), t)), 2500);
+            const stt = (r && r.state) || 'unverified';
+            live.set(k, { state: stt, n: (old && old.n ? old.n : 0) + (stt === 'unverified' ? 1 : 0) });
+            if (stt !== 'needcaptcha') GS.track('member_live', { result: stt });
+          } catch (x) { live.delete(k); }
+          paintLive(); changed(false);
+        }
+      } finally { liveBusy = false; }
+    }, 120);
+  }
+  // 人機驗證完成（拿到新的驗證碼）：等著的那幾位接著比對
+  function liveRetry() {
+    let any = false;
+    live.forEach((v) => { if (v.state === 'needcaptcha' || (v.state === 'unverified' && v.n < 2)) { v.retry = true; any = true; } });
+    if (any) liveQueue();
   }
   const liveOf = (m) => live.get(liveKey(m)) || null;
   // 每一列下面的比對結果
@@ -98,6 +111,8 @@
       else if (x && x.state === 'nomatch') { html = `查不到這位的繳費紀錄，這條算${e(GS.pn('general'))}`; cls = 'warn'; }
       else if (x && x.state === 'used') { html = `這位的${e(GS.pn('member'))}已經用過了，這條算${e(GS.pn('general'))}`; cls = 'warn'; }
       else if (x && x.state === 'limited') html = '這個網路比對太多次，按「看訂單摘要」時再比對';
+      else if (x && x.state === 'needcaptcha') html = '完成表單最下面的人機驗證後，會自動比對';
+      else if (x && x.state === 'unverified') html = '人機驗證沒有通過，按「看訂單摘要」時再比對';
       else if (x && x.state === 'unverified') html = '按「看訂單摘要」時比對';
       if (sid) seen.add(sid);
       box.className = 'mem-live small' + (cls ? ' ' + cls : ''); box.innerHTML = html; box.hidden = !html;
@@ -143,7 +158,7 @@
     if (nMem) lines.push([`${GS.pn('member')} ${promoOk() && memPromo() ? `（優惠代碼）${GS.money(mp)}` : GS.money(mp)} × ${nMem}`, GS.money(nMem * mp)]);
     if (st.qty - nMem) lines.push([`${GS.pn('general')} ${promoOk() ? `（優惠代碼）${GS.money(gp)}` : GS.money(gp)} × ${st.qty - nMem}`, GS.money((st.qty - nMem) * gp)]);
     if (ship) lines.push(['7-11 運費', GS.money(fee)]);
-    const note = pending ? `${GS.pn('member')}在按「看訂單摘要」時比對，比對不到的那條算${GS.pn('general')}（每條多 ${GS.money(gp - mp)}）` : '';
+    const note = pending ? `填好學號和姓名就會比對${GS.pn('member')}，比對不到的那條算${GS.pn('general')}（每條多 ${GS.money(gp - mp)}）` : '';   // 12/14：有即時比對了，不寫「看摘要時才比對」
     return { sub, fee: ship ? fee : 0, total: sub + (ship ? fee : 0), qty: st.qty, nMem, nGen: st.qty - nMem, filled, pending, lines, note, promo: promoOk(),
       text: lines.map((l) => l[0]).join('・') + (note ? '。' + note : '') };
   }
@@ -174,7 +189,7 @@
         return;
       }
       el.innerHTML = use + `<div class="mem"><p class="mem-h"><b>${e(GS.pn('member'))} ${mp}</b>　${e(GS.tx('formMember', cat))}</p>
-<ul class="mem-rules small">${GS.tx('formMemberInfoLabel', cat) || info ? `<li>${e(GS.tx('formMemberInfoLabel', cat))}${info ? e(info) : GS.pending(null, '哪一學期、在哪裡繳的會費，待公布')}</li>` : ''}${GS.tx('formMemberRule', cat) ? `<li>${e(GS.tx('formMemberRule', cat))}</li>` : ''}</ul>
+<p class="mem-elig small muted">${e(GS.tx('formMemberInfoLabel', cat))}${info ? e(info) : GS.pending(null, '哪一學期、在哪裡繳的會費，待公布')}${GS.tx('formMemberRule', cat) ? ' ' + e(GS.tx('formMemberRule', cat)) : ''}</p>
 ${st.members.map((m, i) => `<div class="row2 mem-row"><div class="field"><label for="m-sid-${i}">${i ? `第 ${i + 1} 位繳會費同學的學號` : '繳會費同學的學號'}</label><input class="input" id="m-sid-${i}" data-i="${i}" data-k="sid" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${e(m.sid)}"></div>
 <div class="field"><label for="m-name-${i}">繳會費同學的姓名</label><input class="input" id="m-name-${i}" data-i="${i}" data-k="name" maxlength="20" autocomplete="off" value="${e(m.name)}">${i ? `<button type="button" class="linkbtn small mem-del" data-del="${i}">拿掉這位</button>` : ''}</div>
 <p class="mem-live small" id="m-live-${i}" aria-live="polite" hidden></p></div>`).join('')}
@@ -183,8 +198,11 @@ ${st.members.length < room ? `<button type="button" class="linkbtn small" data-a
       el.querySelectorAll('.mem input[data-k=sid]').forEach((inp) => GS.liveSid(inp, (v) => { st.members[+inp.dataset.i].sid = v; save(); paintLive(); liveQueue(); }));
       el.querySelectorAll('.mem input').forEach((inp) => inp.addEventListener('input', () => {
         st.members[+inp.dataset.i][inp.dataset.k] = inp.value; err(inp, null);
-        blocks('delivery').forEach(R.delivery); paintLive(); liveQueue(); changed(false);
+        blocks('delivery').forEach(R.delivery); paintLive(); changed(false);
       }));
+      // 姓名欄離開時才比對（change 在中文選字完成、離開欄位時才觸發）；學號在 GS.liveSid 確認格式後
+      el.querySelectorAll('.mem input').forEach((inp) => inp.addEventListener('change', () => { liveQueue(); if (inp.dataset.i === '0') autoBuyer(); }));
+      el.querySelectorAll('.mem input[data-k=name]').forEach((inp) => inp.addEventListener('blur', (ev) => { if (!ev.isComposing) liveQueue(); }));
       paintLive(); liveQueue();
       const add = el.querySelector('[data-add]');
       if (add) add.addEventListener('click', () => { st.members.push({ sid: '', name: '' }); blocks('members').forEach(R.members); const n = $('#m-sid-' + (st.members.length - 1)); if (n) n.focus(); save(); });
@@ -192,7 +210,7 @@ ${st.members.length < room ? `<button type="button" class="linkbtn small" data-a
     },
     delivery(el) {
       const fee = g('shipping_fee', 75), ct = C.content || {};
-      const pk = ct.pickup_info || `${GS.Info ? GS.Info.pickupText(cat) : ''}，帶領取碼來拿。`;
+      const pk = ct.pickup_info || `${GS.Info ? GS.Info.pickupText(cat) : ''}，帶領取碼來拿；領取地點會在到貨通知寫清楚。`;   // 12/14：會辦搬遷中，不寫地點
       const sp = ct.ship_info || (GS.Info ? GS.Info.shipText(cat) : '貨到後依序寄出') + '。';
       // 12/13 試匯入：校內的維德門市收不到交貨便（後台「寄送說明」已經寫了就不重複）
       // 12/13 范魁：寫清楚是哪一家（商7）；12/13 會長：寒假不寄送，請填開學後方便取件的門市
@@ -209,7 +227,7 @@ ${g('ship_enabled', true) === false ? '' : `<label class="tile"><input type="rad
 <div class="field" hidden><label for="r-store-name">門市名稱</label><input class="input" id="r-store-name" maxlength="40" autocomplete="off" placeholder="例如 指南門市"><span class="hint">門市資料暫時抓不到，請照門市查詢上的名稱填（不用加「7-11」）。</span></div></div>`;
       const rs = el.querySelector('#r-same');
       GS.livePhone(el.querySelector('#r-phone'), set('r-phone'));
-      if (rs) rs.addEventListener('change', () => { st.rSame = rs.checked; el.querySelector('.r-who').hidden = st.rSame; if (!st.rSame) { const n = $('#r-name'); if (n) n.focus(); } save(); changed(false); });
+      if (rs) rs.addEventListener('change', () => { st.rSame = rs.checked; el.querySelector('.r-who').hidden = st.rSame; const nh = $('#b-name-id'); if (nh) nh.hidden = !(st.delivery === 'ship' && st.rSame); if (!st.rSame) { const n = $('#r-name'); if (n) n.focus(); } save(); changed(false); });
       el.querySelectorAll('input[name=delivery]').forEach((r) => r.addEventListener('change', () => { st.delivery = r.value; blocks('delivery').forEach(R.delivery); blocks('members').forEach(R.members); blocks('contact').forEach(R.contact); changed(true); }));
       bindFields(el);
       // 7-11 店號：等草稿的值放回去之後才建，這樣重畫時官方名稱也會跟著出來
@@ -217,13 +235,16 @@ ${g('ship_enabled', true) === false ? '' : `<label class="tile"><input type="rad
       if (rst) { GS.liveStore(rst, el.querySelector('#r-store-info'), el.querySelector('#r-store-name'), set('r-store')); rst.addEventListener('focus', () => GS.stores.load()); }
     },
     contact(el) {
-      el.innerHTML = `<div class="field"><label for="b-name">訂購人姓名</label><input class="input" id="b-name" autocomplete="name" maxlength="30"></div>
+      el.innerHTML = `<div class="field"><label for="b-name">訂購人姓名</label><input class="input" id="b-name" autocomplete="name" maxlength="30"><span class="hint" id="b-name-id"${st.delivery === 'ship' && st.rSame ? '' : ' hidden'}>7-11 取件要核對證件，請填證件上的本名。</span></div>
 <div class="field"><label for="b-phone">手機</label><input class="input" id="b-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="0912345678"><span class="hint">領取或寄送有狀況時會打這支，請填自己的手機。</span></div>
 <div class="field sidf"><label for="b-sid">學號</label><input class="input" id="b-sid" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="例如 112103046"${st.notStudent ? ' disabled' : ''}><span class="hint">請對照學生證填${sidOn() && st.delivery === 'pickup' ? '，到辦公室領取時可以直接掃學生證' : ''}。</span>
-<label class="check not-stu"><input type="checkbox" id="b-notstu"${st.notStudent ? ' checked' : ''}><span>我不是在校生（校友、校外）</span></label></div>
+<label class="check not-stu"><input type="checkbox" id="b-notstu"${st.notStudent ? ' checked' : ''}><span>我不是在校生（校友、校外）</span></label>
+<span class="hint" id="b-auto" hidden>已帶入第 1 步填的學號和姓名；幫別人買的話，請改成你自己的。</span></div>
 <div class="field"><label for="b-email">Email</label><input class="input" id="b-email" type="email" autocomplete="email" maxlength="120" spellcheck="false" autocapitalize="off" placeholder="學號@g.nccu.edu.tw"><span class="hint">確認信和到貨通知會寄到這裡。</span><span class="hint mail-sug" id="b-email-sug" hidden></span></div>`;
       bindFields(el);
       liveContact(el);
+      autoBuyer();
+      ['b-name', 'b-sid'].forEach((id) => { const i = el.querySelector('#' + id); if (i) i.addEventListener('input', () => { const a = st.auto || {}, h = $('#b-auto'); if (h) h.hidden = !((a.name && (st.f['b-name'] || '').trim() === a.name) || (a.sid && (st.f['b-sid'] || '').trim() === a.sid)); }); });
       const ns = el.querySelector('#b-notstu'), si = el.querySelector('#b-sid');
       ns.addEventListener('change', () => {
         st.notStudent = ns.checked; si.disabled = ns.checked;
@@ -248,7 +269,7 @@ ${g('ship_enabled', true) === false ? '' : `<label class="tile"><input type="rad
       const id = 'promo-in-' + (R._pid = (R._pid || 0) + 1);
       el.innerHTML = `<div class="promo"><label class="promo-lab" for="${id}">優惠代碼</label>
 <div class="promo-row"><input class="input promo-in" id="${id}" maxlength="30" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${e(promo.code)}"><button type="button" class="btn btn-ghost promo-go"${promo.busy ? ' disabled' : ''}>${promo.busy ? '確認中…' : '套用'}</button></div>
-${promo.err ? `<span class="err" role="alert">${e(promo.err)}</span>` : ''}</div>`;
+${promo.err ? `<span class="err" role="alert">${e(promo.err)}</span>` : `<span class="hint">在學生會 IG 公布影片下方留言領取，${e(promoEndShort())} 前有效</span>`}</div>`;
       const inp = el.querySelector('.promo-in'), go = el.querySelector('.promo-go');
       go.addEventListener('click', () => applyPromo(inp.value, el.closest('#form') ? 'field' : 'product'));
       inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); applyPromo(inp.value, 'field'); } });
@@ -275,10 +296,14 @@ ${promo.err ? `<span class="err" role="alert">${e(promo.err)}</span>` : ''}</div
 ${st.cashDay ? `<span class="lab-q" id="cash-q2" style="margin-top:14px">${e(st.cashDay)} 幾點來</span>
 <fieldset class="tiles slots" aria-labelledby="cash-q2">${shown.map(slotTile).join('')}</fieldset>` : ''}` : `<span class="lab-q" id="cash-q">哪個時段來付現金</span>
 <fieldset class="tiles slots" aria-labelledby="cash-q">${shown.map(slotTile).join('')}</fieldset>`;
-      el.innerHTML = `<fieldset class="tiles"><legend class="vh">付款方式</legend>
+      // 12/14 Ant 建議、會長同意：只剩一種付款方式時不畫成單選卡片，直接寫一行（radio 藏起來，送出的資料照舊）
+      const tOn = g('transfer_enabled', true) !== false, cOn = g('cash_enabled', true) !== false;
+      if (tOn !== cOn) st.pay = tOn ? 'transfer' : 'cash';
+      const one = tOn !== cOn ? `<p class="pay-one"><b>${tOn ? '轉帳到學生會的郵局帳戶' : '到辦公室付現金'}</b>　${tOn ? `送出後 ${g('transfer_hold_days', 3)} 天內轉帳；訂單頁會給帳號和轉帳 QR 碼。` : e(cash)}</p>` : '';
+      el.innerHTML = `${one}<fieldset class="tiles"${one ? ' hidden' : ''}><legend class="vh">付款方式</legend>
 ${g('transfer_enabled', true) === false ? '' : `<label class="tile"><input type="radio" name="pay" value="transfer"${st.pay === 'transfer' ? ' checked' : ''}><span class="t">轉帳</span><span class="p"></span><span class="d">送出後 ${g('transfer_hold_days', 3)} 天內轉帳到學生會郵局帳戶。</span></label>`}
 ${g('cash_enabled', true) === false ? '' : `<label class="tile"><input type="radio" name="pay" value="cash"${st.pay === 'cash' ? ' checked' : ''}><span class="t">到辦公室付現金</span><span class="p"></span><span class="d">${e(cash)}</span></label>`}</fieldset>
-<div class="field last5"${st.pay === 'transfer' ? '' : ' hidden'} style="margin-top:16px"><label for="b-last5">轉帳帳戶的帳號後五碼</label><input class="input" id="b-last5" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="5 個數字"><span class="hint">你等一下要用來轉帳的帳戶，帳號的最後 5 碼，開頭是 0 也要填；我們用它和金額對帳。請用銀行或郵局帳戶轉，不要用街口、LINE Pay；一筆訂單轉一次，不要和別人合併轉帳。不記得帳號？可以先打開銀行 App 的「帳戶」頁查看，回來時已經填的資料都還在。郵局帳戶填存簿帳號（14 碼）的最後 5 碼。</span></div>
+<div class="field last5"${st.pay === 'transfer' ? '' : ' hidden'} style="margin-top:16px"><label for="b-last5">轉帳帳戶的帳號後五碼</label><input class="input" id="b-last5" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="5 個數字"><span class="hint">填你要用來轉帳的那個帳戶「存款帳號」的最後 5 碼（不是金融卡卡號），開頭是 0 也要填；我們用它和金額對帳。從銀行、郵局或 LINE Bank 的帳戶轉過來都可以，街口、LINE Pay 等電子支付不行；一筆訂單轉一次，不要和別人合併轉帳。郵局填存簿帳號（14 碼）的最後 5 碼。之後換帳戶轉帳，可以到訂單頁改。</span></div>
 ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} style="margin-top:16px">${pick}
 <span class="hint">送出後還可以在訂單頁改時段。</span></div>` : ''}`;
       el.querySelectorAll('input[name=pay]').forEach((r) => r.addEventListener('change', () => {
@@ -336,6 +361,23 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
     const sug = $('#b-email-sug', el);
     if (sug) sug.addEventListener('click', (ev) => { const b = ev.target.closest('[data-mail]'); if (!b) return; em.value = b.dataset.mail; st.f['b-email'] = em.value; em._live.run('fix'); mailSug(); changed(false); });
     mailSug();
+  }
+  // 12/14 Ant 建議、會長同意：有繳會費的同學自己買，第 3 步的姓名、學號還空著（或還是上次帶入的）就帶入第 1 步第一位的資料，
+  // 旁邊提醒「幫別人買的話請改成你自己的」；同學自己改過就不再蓋掉
+  function autoBuyer() {
+    const m = memberUse() && st.members[0];
+    const nm = m ? m.name.trim() : '', sid = m && GS.sidCheck(m.sid).ok ? GS.normSid(m.sid) : '';
+    const a = st.auto || (st.auto = { name: '', sid: '' });
+    const put = (id, v, key) => {
+      const cur = (st.f[id] || '').trim();
+      if (!v || (cur && cur !== a[key])) return;
+      st.f[id] = v; a[key] = v;
+      const inp = $('#' + id); if (inp && inp.value !== v) { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+    };
+    put('b-name', nm, 'name');
+    if (!st.notStudent) put('b-sid', sid, 'sid');
+    const hint = $('#b-auto');
+    if (hint) hint.hidden = !((a.name && (st.f['b-name'] || '').trim() === a.name) || (a.sid && (st.f['b-sid'] || '').trim() === a.sid));
   }
   function bindFields(el) {
     el.querySelectorAll('input.input[id]').forEach((inp) => {
@@ -441,12 +483,33 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
   }
 
   // ---------- 人機驗證（Turnstile）：每次比對、送出都要一個新的驗證碼 ----------
-  async function captchaToken() {
-    if (!(window.turnstile && C.turnstileSiteKey && C.backend === 'supabase')) return '';
-    for (let i = 0; i < 40; i++) { const t = window.turnstile.getResponse(); if (t) return t; await new Promise((r) => setTimeout(r, 250)); }
+  // 12/14：驗證碼只能用一次，即時比對、看摘要、送出排隊拿（withCaptcha）；過期（停留超過 5 分鐘）會自動重新驗證
+  const tsWanted = () => !!(C.turnstileSiteKey && C.backend === 'supabase');
+  async function captchaToken(wait) {
+    if (!tsWanted()) return '';
+    const end = Date.now() + (wait || 10000);
+    while (Date.now() < end) {
+      if (window.turnstile) {
+        try { if (window.turnstile.isExpired && window.turnstile.isExpired()) window.turnstile.reset(); } catch (x) { /* 還沒畫好 */ }
+        const t = window.turnstile.getResponse(); if (t) return t;
+      }
+      await new Promise((r) => setTimeout(r, 250));
+    }
     return '';
   }
   function captchaReset() { try { if (window.turnstile) window.turnstile.reset(); } catch (x) { /* 沒有載入 */ } }
+  let tsLock = Promise.resolve();
+  function withCaptcha(fn, wait) {
+    const run = tsLock.then(async () => {
+      const t = await captchaToken(wait);
+      try { return await fn(t); } finally { if (t) captchaReset(); }
+    });
+    tsLock = run.then(() => {}, () => {});
+    return run;
+  }
+  window.gsTsOk = () => { liveRetry(); };
+  window.gsTsExpired = () => { captchaReset(); };
+  window.gsTsError = () => { setTimeout(captchaReset, 3000); return true; };
 
   // ---------- 看訂單摘要時的會費名單比對 ----------
   async function precheck() {
@@ -454,8 +517,7 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
     if (!filled) { st.pc = null; st.pcKey = ''; return null; }
     if (pcValid()) return st.pc;
     const key = pcKeyNow();
-    const r = await GS.api.precheck(payload(), await captchaToken());
-    captchaReset();
+    const r = await withCaptcha((t) => GS.api.precheck(payload(), t));
     st.pc = r; st.pcKey = key; changed(false);
     return r;
   }
@@ -509,9 +571,7 @@ ${p.buyer_sid ? `<dt>學號</dt><dd><b class="num sum-big">${e(p.buyer_sid)}</b>
     const label = btn.innerHTML; btn.disabled = true; btn.textContent = '送出中…';
     try {
       const p = payload(); p.agree_rules = true; p.agree_privacy = true;
-      const token = await captchaToken();
-      const r = await GS.api.createOrder(p, token);
-      captchaReset();
+      const r = await withCaptcha((t) => GS.api.createOrder(p, t));
       GS.rememberToken(r.lookup_token);
       try { localStorage.removeItem(DRAFT); } catch (x) { /* 無痕模式 */ }
       const x = estimate();
@@ -522,7 +582,6 @@ ${p.buyer_sid ? `<dt>學號</dt><dd><b class="num sum-big">${e(p.buyer_sid)}</b>
     } catch (x) {
       er.textContent = '抱歉，訂單沒有送出：' + (x && x.message ? x.message : '連線有問題') + '。你填的資料都還在，可以改好再送一次；一直不行的話請私訊學生會 IG。';
       GS.track('submit_error', { reason: GS.Order.errCode(x) });
-      captchaReset();
       er.hidden = false; btn.disabled = false; btn.innerHTML = label; sending = false;
     }
   }
@@ -550,7 +609,8 @@ ${p.buyer_sid ? `<dt>學號</dt><dd><b class="num sum-big">${e(p.buyer_sid)}</b>
     promo, promoOk, applyPromo, clearPromo, genPrice, listPrice, memPrice, memList, memPromo, memberOn, promoEnd, normCode,   // v12
     render(root) { Object.keys(R).forEach((k) => $$(`[data-block="${k}"]`, root).forEach(R[k])); },
     // 公用電腦：清掉草稿和這台裝置記住的訂單連結
-    clearLocal() { try { localStorage.removeItem(DRAFT); localStorage.removeItem('gs_tokens'); } catch (x) { /* 無痕模式 */ } },
+    // 12/14：優惠代碼（gs_promo_v1）也一起清
+    clearLocal() { try { localStorage.removeItem(DRAFT); localStorage.removeItem('gs_tokens'); localStorage.removeItem(PROMO); } catch (x) { /* 無痕模式 */ } promo.code = ''; promo.ok = false; },
     onChange(fn) { subs.push(fn); },
     // 讀規則；回傳 catalog（讀不到時丟錯）
     init() {
@@ -576,7 +636,8 @@ ${p.buyer_sid ? `<dt>學號</dt><dd><b class="num sum-big">${e(p.buyer_sid)}</b>
     loadTurnstile(el) {
       if (!(C.turnstileSiteKey && C.backend === 'supabase') || !el) return;
       const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js'; s.async = true; document.head.appendChild(s);
-      el.innerHTML = `<div class="cf-turnstile" data-sitekey="${e(C.turnstileSiteKey)}" data-language="zh-tw"></div>`;
+      // 12/14：淺色（白底表單上不要黑框）；過期不自動換，交給 gsTsExpired 重新驗證；拿到新驗證碼時通知即時比對
+      el.innerHTML = `<div class="cf-turnstile" data-sitekey="${e(C.turnstileSiteKey)}" data-language="zh-tw" data-theme="light" data-refresh-expired="manual" data-callback="gsTsOk" data-expired-callback="gsTsExpired" data-error-callback="gsTsError"></div>`;
     },
   };
 })();

@@ -388,8 +388,8 @@
     return location.origin + location.pathname + (q ? '?' + q : '');
   };
   GS.gaOff = () => { if (!GS._ga) { gaOff = true; GAQ.length = 0; } };
-  // ---------- Cookie 同意（12/13 會長：「加」；legal.md：「全部拒絕」「全部同意」一樣大）----------
-  // 沒按同意之前不載 Google 的程式（事件先排著，同意了才送；拒絕就丟掉）。選擇存在這台裝置 180 天，頁尾「Cookie 設定」可以改。
+  // ---------- Cookie 設定（12/13 會長：「加」；legal.md：「全部拒絕」「全部同意」一樣大）----------
+  // 12/14 00:51 會長：進站不跳橫幅，寫在個資告知裡（同意須知的一部分）；GA 預設載入，頁尾「Cookie 設定」可以選「全部拒絕」（存在這台裝置 180 天）
   const CK = 'gs_consent_v1';
   GS.consent = {
     get() { try { const d = JSON.parse(localStorage.getItem(CK) || 'null'); return d && Date.now() - d.t < 180 * 864e5 ? d.v : null; } catch (x) { return null; } },
@@ -420,8 +420,7 @@
     if (!/^(G|GT|GTM)-[A-Z0-9]{4,15}$/.test(id) || (GS.api && GS.api.isTest)) { GS.gaOff(); return; }
     const c = GS.consent.get();
     if (c === 'no') { GS.gaOff(); return; }
-    if (c !== 'yes') { GS._gaPending = id; gaOff = false; GS.consentBar(true); return; }   // 先排著，同意了再送
-    loadGa(id);
+    loadGa(id);   // 12/14：不再先跳橫幅問，選過「全部拒絕」的才不載
   };
   function loadGa(id) {
     if (GS._ga) return;
@@ -576,7 +575,7 @@ ${mem ? `<li>${e(GS.pn('member'))} ${GS.money(cat ? cat.price_member : 340)}：�
 <li>保存：全部交貨和退款處理完${days ? ` ${e(days)} 天後` : '後'}刪除。資料放在 Supabase、Gmail 和 Cloudflare 的雲端服務（主機可能在臺灣以外），只有負責的幹部看得到；寄送資料會給 7-11 寄件，不會給廠商或其他人。</li>
 <li>你的權利：可以私訊 IG ${e(s.instagram)} 或寄信到 ${e(s.email)}，查詢或請求閱覽、請求製給複本、請求補充或更正、請求停止蒐集處理或利用、請求刪除你的資料（個人資料保護法第 3 條）。</li>
 <li>不提供的影響：必填的資料不填就沒辦法下單；選填的不填不影響下單。</li>
-</ul>${C.content && C.content.ga4_id ? '<p>你按「全部同意」之後，網站才用 Google Analytics 統計瀏覽人數和大家從哪裡點進來（會在瀏覽器存 Cookie），不會送出你的姓名、手機、Email 或訂單編號；按「全部拒絕」就不統計。想改的話按預購頁頁尾的「Cookie 設定」。</p>' : ''}${C.content && C.content.privacy_extra ? GS.nl2p(C.content.privacy_extra) : ''}`;
+</ul>${C.content && C.content.ga4_id ? '<p>網站用 Google Analytics 統計瀏覽人數和大家從哪個連結點進來（會在瀏覽器存 Cookie），不會送出你的姓名、手機、Email 或訂單編號。不想被統計的話，按預購頁頁尾的「Cookie 設定」選「全部拒絕」。</p>' : ''}${C.content && C.content.privacy_extra ? GS.nl2p(C.content.privacy_extra) : ''}`;
   };
 
   // 頁內確認視窗（預覽頁的框架會擋掉 confirm／alert）

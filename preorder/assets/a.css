@@ -123,7 +123,10 @@ html.snap-intro{scroll-snap-type:y proximity}
 .gh .n{font:800 15px/1 var(--grot);display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--white);flex:none;transform:translateY(-2px)}
 .grp .sub{font-weight:700;font-size:15px;margin:22px 0 10px}
 .qty-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:14px}
-.pay-total{padding:22px 0;border-top:14px solid var(--ink);margin-top:4px}
+.pay-total{padding:22px 0;border-top:1px solid var(--hair);margin-top:4px}   /* 12/14：優惠代碼和金額中間不用粗黑條 */
+@media (min-width:900px){.pay-total{display:none}}   /* 12/14 Ant：桌機左欄已經有預估金額，右欄不重複 */
+.form-promo + .pay-total{border-top:0;padding-top:0}
+.pay-one{margin:0;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-ctl);font-size:15px}
 #go{margin-top:6px}
 .after{margin-top:12px}
 
