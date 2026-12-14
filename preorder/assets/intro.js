@@ -31,8 +31,12 @@
 
   // 每一格先下載成壓縮檔（blob，一格幾十 KB），只把播放位置附近的幾格解碼成點陣圖（createImageBitmap，在背景解碼，捲動時不卡）；
   // 離開附近的就釋放，格數再多記憶體也固定。12/8 22:21 會長：動畫要非常流暢 → 之後會換成更多格（NF），這裡先把播放做順。
-  const BITMAP = typeof createImageBitmap === 'function';
-  const AHEAD = 12, BEHIND = 6, KEEP = 20;
+  // 12/14 23:39 會長 iPhone 實錄：滑的時候畫面停 0.15～0.4 秒再跳一段 → Safari（iPhone 上所有瀏覽器都是）的 createImageBitmap 在主執行緒解碼，
+  // 一次丟十幾張就卡住。Safari 改用 <img>.decode()（背景解碼），而且同時最多解碼 2 張、先解最靠近的；離太遠的釋放，記憶體少一點
+  const UA = navigator.userAgent;
+  const WEBKIT = /iP(hone|ad|od)/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || (/AppleWebKit/.test(UA) && !/Chrome|Chromium|Edg|OPR|Firefox/.test(UA)) || /[?&]intro_img=1/.test(location.search);
+  const BITMAP = typeof createImageBitmap === 'function' && !WEBKIT;
+  const AHEAD = 12, BEHIND = 6, KEEP = 14, BUSY = 2;
   const fname = (i) => 'f' + String(SRC[i]).padStart(NF_ALL > 100 ? 3 : 2, '0') + '.webp';
   async function getBlob(u) { try { const r = await fetch(u); return r.ok ? await r.blob() : null; } catch (e) { return null; } }
 
@@ -44,8 +48,8 @@
     box.appendChild(cv);
     const cx = cv.getContext('2d');
     let set = null, blobs = [], bms = [], pend = [], got = [], upto = -1, still = null, last = 1, mode = 'still', gen = 0, job = Promise.resolve(), cur = 0;
-    const drop = (b) => { if (b && b.close) b.close(); };
-    function reset() { bms.forEach(drop); blobs = new Array(NF); bms = new Array(NF); pend = new Array(NF); got = new Array(NF); upto = -1; still = null; gen++; }
+    const drop = (b) => { if (!b) return; if (b.close) b.close(); else if (b._u) { URL.revokeObjectURL(b._u); b.src = ''; } };
+    function reset() { bms.forEach(drop); busy = 0; blobs = new Array(NF); bms = new Array(NF); pend = new Array(NF); got = new Array(NF); upto = -1; still = null; gen++; }
     function size() {
       const r = box.getBoundingClientRect();
       // 大畫面限制總像素，避免播放時卡頓
@@ -56,20 +60,40 @@
       draw(last);
     }
     if (window.ResizeObserver) new ResizeObserver(() => size()).observe(box);
-    function decode(i) {
-      if (bms[i] || pend[i] || !blobs[i]) return;
-      const g = gen;
-      pend[i] = (BITMAP ? createImageBitmap(blobs[i]) : loadImg(URL.createObjectURL(blobs[i]))).then((b) => {
-        pend[i] = null;
-        if (!b || g !== gen || (BITMAP && Math.abs(i - cur) > KEEP)) { drop(b); return; }
-        bms[i] = b;
-        if (i === cur || i === cur + 1) draw(last);
-      }, () => { pend[i] = null; });
+    let busy = 0;
+    const want = (k) => k >= cur - BEHIND && k <= cur + AHEAD;
+    // 解碼一張：Chrome 等用 createImageBitmap（本來就在背景）；Safari 用 <img> 加 decode()
+    const decodeOne = (blob) => (BITMAP ? createImageBitmap(blob) : new Promise((res) => {
+      const u = URL.createObjectURL(blob), im = new Image();
+      im.decoding = 'async';
+      im.onload = () => { const done = () => { im._u = u; res(im); }; if (im.decode) im.decode().then(done, done); else done(); };
+      im.onerror = () => { URL.revokeObjectURL(u); res(null); };
+      im.src = u;
+    }));
+    // 從目前這格往前後找最近、還沒解碼的（往後播的方向優先），同時最多 BUSY 張
+    function pump() {
+      while (busy < BUSY) {
+        let i = -1;
+        for (let d = 0; d <= AHEAD && i < 0; d++) {
+          for (const k of d ? [cur + d, cur - d] : [cur]) if (k >= 0 && k < NF && want(k) && !bms[k] && !pend[k] && blobs[k]) { i = k; break; }
+        }
+        if (i < 0) return;
+        const g = gen;
+        busy++;
+        pend[i] = decodeOne(blobs[i]).then((b) => {
+          if (g !== gen) { drop(b); return; }   // 換了橫直式（reset），這張不要了
+          busy--; pend[i] = null;
+          if (!b || Math.abs(i - cur) > KEEP) drop(b);
+          else { bms[i] = b; if (i === cur || i === cur + 1) draw(last); }
+          pump();
+        }, () => { if (g === gen) { busy--; pend[i] = null; pump(); } });
+      }
     }
+    function decode(i) { if (want(i)) pump(); }
     function around(i) {
       cur = i;
-      for (let k = Math.max(0, i - BEHIND); k <= Math.min(NF - 1, i + AHEAD); k++) decode(k);
-      if (BITMAP) for (let k = 0; k < NF; k++) if (bms[k] && (k < i - KEEP || k > i + KEEP)) { drop(bms[k]); bms[k] = null; }
+      for (let k = 0; k < NF; k++) if (bms[k] && (k < i - KEEP || k > i + KEEP)) { drop(bms[k]); bms[k] = null; }
+      pump();
     }
     function frameAt(i) { for (let d = 1; d < NF; d++) { if (bms[i - d]) return bms[i - d]; if (bms[i + d]) return bms[i + d]; } return still; }
     function put(img, alpha) {
