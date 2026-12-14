@@ -7,7 +7,11 @@
 (function () {
   const GS = (window.GS = window.GS || {});
   // 記號跟著動畫版本走：換了新動畫，看過舊版的人會再看到一次
-  const KEY = 'gs_intro_v48x', NF = 214;  // 12/9 換成 214 格（v48x：72 格版每兩格之間多算 2 格，Mac 算的）  // 12/8 換成 Mac 算的 v48 正式渲染：換新 KEY，看過舊版的人會再播一次
+  const KEY = 'gs_intro_v48x', NF_ALL = 214;  // 12/9 換成 214 格（v48x：72 格版每兩格之間多算 2 格，Mac 算的）  // 12/8 換成 Mac 算的 v48 正式渲染：換新 KEY，看過舊版的人會再播一次
+  // 12/14 18:16 會長：檔案太大 → 高畫質隔一格抽一張（f000、f002…f212，最後補 f213），下載量砍半、畫質不變；兩格之間照樣淡入淡出
+  const SRC = [...Array(Math.ceil(NF_ALL / 2)).keys()].map((k) => k * 2).filter((n) => n < NF_ALL);
+  if (SRC[SRC.length - 1] !== NF_ALL - 1) SRC.push(NF_ALL - 1);
+  const NF = SRC.length;
   // 一般網路直接載高解析度那套（電腦 hd/ 1920×1080、手機 m/hd/ 1100×1300）；省流量模式或很慢的網路才用小圖
   const HD = (() => { const c = navigator.connection; return !(c && (c.saveData || /(^|-)2g|3g/.test(c.effectiveType || ''))); })();
   const V = '?v=48x';  // 換圖時改這裡，避免手機用到舊的快取
@@ -29,7 +33,7 @@
   // 離開附近的就釋放，格數再多記憶體也固定。12/8 22:21 會長：動畫要非常流暢 → 之後會換成更多格（NF），這裡先把播放做順。
   const BITMAP = typeof createImageBitmap === 'function';
   const AHEAD = 12, BEHIND = 6, KEEP = 20;
-  const fname = (i) => 'f' + String(i).padStart(NF > 100 ? 3 : 2, '0') + '.webp';
+  const fname = (i) => 'f' + String(SRC[i]).padStart(NF_ALL > 100 ? 3 : 2, '0') + '.webp';
   async function getBlob(u) { try { const r = await fetch(u); return r.ok ? await r.blob() : null; } catch (e) { return null; } }
 
   // 一個畫布：給它進度 0～1，畫出那一格（兩格之間淡入下一格）；畫面鋪滿外框（多出來的裁掉），對齊點 ay（0＝上、0.5＝中）
@@ -167,12 +171,18 @@
       // 動畫播完後多留一段捲動距離（HOLD 個畫面高，畫面停在最後一格；a.css 的 .hero.playing 也加了同樣的長度）。
       // 12/9 12:30 會長說硬擋「怪怪的」→ 拿掉程式硬拉回，改成瀏覽器內建的吸附（scroll-snap proximity）：
       // 捲動快停下來時，如果停在最後一格附近，瀏覽器會自然滑到最後一格；手感和一般捲動一樣，不會跟手指搶
-      const HOLD = matchMedia('(max-width:899px)').matches ? 0.55 : 0.7;
+      // 12/14 18:16 會長：捲動距離縮短（手機整段 3 個畫面、電腦 4 個畫面），播完停的距離也跟著縮（a.css 的 .hero.playing 要一起改）
+      const HOLD = matchMedia('(max-width:899px)').matches ? 0.35 : 0.4;
       const snap = document.createElement('div'); snap.className = 'snap-end'; snap.setAttribute('aria-hidden', 'true'); host.appendChild(snap);
+      // 12/14 18:16 會長：畫面底部 2px 細進度線，讓人知道是在播、不是卡住；播完淡掉
+      const bar = document.createElement('div'); bar.className = 'intro-bar'; bar.setAttribute('aria-hidden', 'true');
+      (box.closest('.pin') || host).appendChild(bar);
       document.documentElement.classList.add('snap-intro');
       const read = () => {
         const span = host.offsetHeight - innerHeight * (1 + HOLD);
-        snap.style.top = Math.max(0, span) + 'px';
+        // 12/14：頁面有 scroll-padding-top（給錨點留標題列的空間），吸附會停早那麼多 → 吸附點往下補同樣的距離，才會剛好停在最後一格
+        const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+        snap.style.top = Math.max(0, span + pad) + 'px';
         f = span > 0 ? clamp(-host.getBoundingClientRect().top / span, 0, 1) : 1; target = Math.max(base0 + (1 - base0) * f, f >= 1 ? 1 : 0);
       };
       // 自動播的時候同學自己開始滑，就停止自動播，交給捲動（不然畫面會比手指快）
@@ -194,6 +204,7 @@
         if (onFrame) onFrame(s, p);
         if (cue) { const on = autoDone && f < 0.01; if (cue.classList.contains('on') !== on) { cue.classList.toggle('on', on); cue.tabIndex = on ? 0 : -1; } }
         if (replay) replay.hidden = p < 0.9;
+        bar.style.transform = 'scaleX(' + p.toFixed(4) + ')'; bar.classList.toggle('off', p > 0.985);
         if (p > 0.985 && !host.classList.contains('ended')) host.classList.add('ended');
         if (p > 0.97) markSeen();
         while (marks.length && p >= (marks[0] === 100 ? 0.97 : marks[0] / 100)) GS.track('intro_progress', { percent: marks.shift() });
