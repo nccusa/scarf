@@ -787,7 +787,7 @@ ${rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>訂單<
     m.innerHTML = page('開賣設定', '改完按最下面的「儲存」，要寫原因。價格和運費只影響之後的新訂單。') + `
 <div class="cardx"><h3>訂單進度（同學訂單頁的進度條）</h3><p class="sub">同學看到的是「確認訂單 → 已付款 → 製作中 → 待取貨」。付款是每筆訂單自己的；製作中和到貨是全部一起，在這裡按。標到貨時，會寄到貨通知給已付款的訂單（測試模式只寄測試名單）。</p>
 ${stg('producing', '製作中（已向廠商下單）', s.producing_at)}${stg('arrived', '到貨（開放領取、開始寄送）', s.arrived_at)}</div>
-<div class="cardx"><h3>開賣狀態</h3><p class="sub">「依時間」會照下面的開放和截止時間自動開關；測試模式開著時一律開放。</p>
+<div class="cardx"><h3>開賣狀態</h3><p class="sub">「依時間」會照下面的開放和截止時間自動開關。測試模式開著時，開賣時間前只有用「開賣前測試連結」打開的人可以下單。</p>
 <div class="seg" role="radiogroup" aria-label="開賣狀態">${[['auto', '依時間'], ['open', '強制開放'], ['paused', '暫停接單'], ['closed', '強制截止']].map(([k, n]) => `<label><input type="radio" name="ss" value="${k}"${s.sales_state === k ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>
 <div class="grid2" style="margin-top:14px">${field('s-open', '開放預購（台北時間）', `<input class="input" id="s-open" type="datetime-local" value="${toLocal(s.preorder_open_at)}">`)}${field('s-close', '預購截止（台北時間）', `<input class="input" id="s-close" type="datetime-local" value="${toLocal(s.preorder_close_at)}">`)}</div>
 ${field('s-pm', '暫停接單時給同學看的說明', area('s-pm', s.pause_message, 'rows="2" maxlength="300" placeholder="例如：系統維護到晚上 8 點，已經下單的人可以照常查訂單"'))}</div>
@@ -811,7 +811,9 @@ ${sw('s-ac', s.auto_cancel, '逾期沒付款自動取消', '付款期限一到�
 <div class="cardx"><h3>會費名單</h3><p class="sub">目前有 ${ov.members_loaded} 位繳會費同學的雜湊值。名單在會長電腦上用 tools/member_hash.py 轉成雜湊 JSON 後從這裡匯入；名單原文和金鑰都不會上傳。</p>
 <div class="grid3">${field('mh-term', '學期', inp('mh-term', '115-1', 'maxlength="20"'))}<div class="f"><span class="lab">匯入方式</span>${sw('mh-rep', false, '取代舊名單', '刪掉這次名單裡沒有、而且還沒用過的舊資料')}</div><div class="f"><span class="lab">檔案</span><input type="file" id="mh-file" accept=".json,application/json"></div></div></div>
 <div class="cardx"><h3>測試模式</h3><p class="sub">開著的時候，所有新訂單都是測試訂單、可以模擬付款、預購頁上方會標「試營運」。正式開賣前：先清掉測試訂單，再關掉這裡。</p>${sw('s-test', s.test_mode, '測試模式')}
-${s.test_mode && ov.test_orders ? `<button type="button" class="btn-s danger" id="s-purge" style="margin-top:6px">清掉全部測試訂單（${ov.test_orders} 筆）</button>` : ''}</div>
+${s.test_mode && ov.test_orders ? `<button type="button" class="btn-s danger" id="s-purge" style="margin-top:6px">清掉全部測試訂單（${ov.test_orders} 筆）</button>` : ''}
+${s.test_mode && s.tester_key ? `<p class="small" style="margin-top:10px"><b>開賣前測試連結</b>（只給幹部，不要公開）：開賣時間前，一般人看到的是倒數、不能下單；用這個連結打開的手機或電腦可以下測試單。</p>
+<p class="mono small" id="s-tester" style="word-break:break-all">${e(preorderUrl())}?tester=${e(encodeURIComponent(s.tester_key))}</p><button type="button" class="btn-s ghost" id="s-tester-copy">複製連結</button>` : ''}</div>
 <div class="savebar"><span class="msg" id="s-msg"></span><button type="button" class="btn-s" id="s-save">儲存</button></div>`;
     $$('[data-stage]').forEach((b) => b.addEventListener('click', async () => {
       const k = b.dataset.stage, on = b.dataset.on === '1';
@@ -827,6 +829,7 @@ ${s.test_mode && ov.test_orders ? `<button type="button" class="btn-s danger" id
       await busy(null, async () => { const r = await call('gs_admin_import_member_hashes', { p_rows: rows, p_term: val('mh-term'), p_replace: val('mh-rep') }); toast(`新增 ${r.new}、更新 ${r.updated}、刪除 ${r.deleted}；共 ${r.total} 位`); route(); });
     });
     const pg = $('#s-purge'); if (pg) pg.addEventListener('click', () => purgeTest(pg));
+    const tc = $('#s-tester-copy'); if (tc) tc.addEventListener('click', () => GS.copy($('#s-tester').textContent, tc));
     $('#s-save').addEventListener('click', async (ev) => {
       const n = (id) => Number(val(id));
       const want = {
@@ -894,7 +897,7 @@ ${field('m-si', '寄送方式的說明（下單頁）', area('m-si', ct.ship_inf
   const D = JSON.parse(JSON.stringify({ product: C.product, seller: C.seller, pending: C.pending, survey: C.survey, texts: C.texts }));
   // 12/8 23:03 會長：價格區和表單的文字要可以在後台調整
   const TF = [['general', '390 的叫法'], ['member', '340 的叫法'], ['marketLabel', '市價那一列的標題'], ['marketPrice', '市價金額（填「無」就不顯示這一列）'], ['marketNote', '市價後面的說明'], ['marketStrike', '市價劃線（「是」＝劃線，「否」＝不劃線）'],
-    ['generalNote', '優惠價那一列的說明'], ['memberNote', '會費優惠價那一列的說明'], ['heroMemberNote', '第一屏價格旁邊的小字'], ['formMember', '表單：會費優惠價旁邊的說明'], ['formMemberInfoLabel', '表單：「怎麼算有繳會費」那一行的開頭'], ['formMemberRule', '表單：怎麼填的說明'], ['formNoMember', '表單：不提供會費優惠價時的說明']];
+    ['generalNote', '優惠價那一列的說明'], ['memberNote', '會費優惠價那一列的說明'], ['shipNote', '價格下面的運費說明'], ['heroMemberNote', '第一屏價格旁邊的小字'], ['formMember', '表單：會費優惠價旁邊的說明'], ['formMemberInfoLabel', '表單：「怎麼算有繳會費」那一行的開頭'], ['formMemberRule', '表單：怎麼填的說明'], ['formNoMember', '表單：不提供會費優惠價時的說明']];
   const TF_AREA = ['formMember', 'formMemberRule', 'formNoMember', 'memberNote'];
   const PF = [['name', '正式品名'], ['style', '款式'], ['styleNote', '款式補充'], ['size', '尺寸'], ['material', '材質'], ['embroidery', '刺繡方式'], ['origin', '產地'], ['care', '洗滌和保養'], ['license', '校徽授權'], ['imageNote', '示意圖說明（寫進預購須知）']];
   const SF = [['name', '賣方名稱'], ['representative', '代表人'], ['address', '地址'], ['phone', '電話'], ['email', 'Email'], ['instagram', 'IG 帳號'], ['instagramUrl', 'IG 網址']];

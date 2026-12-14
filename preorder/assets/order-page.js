@@ -112,7 +112,8 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
   <p class="amount num">${GS.money(pay.amount)}</p>
   ${promoNote(o)}
   <p>請在 <strong>${GS.dt(o.payment_deadline)}</strong> 前轉帳，轉帳備註填 <strong class="num">${e(memo)}</strong>（訂單編號後 6 碼）。超過期限沒付款，訂單會自動取消。</p>
-  ${o.is_test ? '<p class="note"><b>測試環境：</b>下面的帳號是假的，請勿轉帳。要看付款後的畫面，按頁面下方的「模擬付款」。</p>' : ''}
+  ${o.is_test ? (GS.api.isTest ? '<p class="note"><b>測試環境：</b>下面的帳號是假的，請勿轉帳。要看付款後的畫面，按頁面下方的「模擬付款」。</p>'
+    : '<p class="note"><b>測試訂單：</b>不用轉帳，正式開賣前會清掉。</p>') : ''}   // 12/15：正式網址顯示的是真的收款帳號
   <div class="paygrid">
     ${qr ? `<div><div class="qrbox" aria-label="付款用轉帳碼">${qr}</div><p class="small muted" style="margin-top:6px">用銀行 App 掃描。有些銀行不會自動帶入金額或備註，轉帳前請核對。</p></div>` : ''}
     <table class="paytable">
@@ -145,10 +146,10 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
       const end = o.promo.until ? GS.dt(GS.endAt(o.promo.until)) : '';
       html += `
 <section class="card no-print" aria-labelledby="h-promo">
-  <h2 class="h3" id="h-promo">補輸入優惠代碼</h2>
-  <p>優惠代碼在學生會 IG 公布影片留言領取${end ? `，${e(end)} 前有效` : ''}。補上後，${pmWhat(o)}，這一頁的金額會跟著更新。</p>
+  <h2 class="h3" id="h-promo">補輸入早鳥優惠代碼</h2>
+  <p>早鳥優惠代碼在學生會 Instagram 指定影片下方留言領取${end ? `，${e(end)} 前有效` : ''}。補上後，${pmWhat(o)}，這一頁的金額會跟著更新。</p>
   <form id="pm" novalidate>
-    <div class="field"><label for="pm-code">優惠代碼</label><input class="input promo-in" id="pm-code" maxlength="30" autocapitalize="characters" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="pm-code">早鳥優惠代碼</label><input class="input promo-in" id="pm-code" maxlength="30" autocapitalize="characters" autocomplete="off" spellcheck="false"></div>
     <label class="check"><input type="checkbox" id="pm-ok"><span>我確認還沒有照原本的金額（${GS.money(o.balance)}）轉帳。<b>已經轉帳的不退差額。</b></span></label>
     <p class="err" id="pm-err" role="alert" hidden></p>
     <button class="btn btn-ghost" type="submit">套用代碼</button>
@@ -228,7 +229,7 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
   <details class="acc"><summary><span class="q">${o.can_change_delivery ? '改領取方式或寄送資料' : '改寄送門市或收件人'}</span><span class="s">預購截止前都可以改，運費多退少補</span></summary><div class="body">
   <form id="chg" novalidate>
     ${o.can_change_delivery ? `<fieldset class="tiles"><legend class="vh">領取方式</legend>
-      <label class="tile"><input type="radio" name="dv" value="pickup" ${!ship ? 'checked' : ''}><span class="t">到學生會辦公室領</span><span class="p">免運費</span><span class="d">不用運費</span></label>
+      <label class="tile"><input type="radio" name="dv" value="pickup" ${!ship ? 'checked' : ''}><span class="t">到學生會辦公室領</span><span class="p">免運費</span></label>
       <label class="tile"><input type="radio" name="dv" value="ship" ${ship ? 'checked' : ''}><span class="t">7-11 店到店寄送</span><span class="p">＋${GS.money(cat ? cat.shipping_fee : 75)}</span><span class="d">${e(GS.pn('member'))}照樣算，另加運費。<b class="d-warn">校內的維德門市不能收 7-11 寄送。</b></span></label>
     </fieldset>` : '<input type="hidden" name="dv" value="ship">'}
     <div id="chg-ship" ${ship ? '' : 'hidden'} style="margin-top:16px">

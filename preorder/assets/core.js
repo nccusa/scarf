@@ -21,6 +21,14 @@
   // 早鳥優惠：預購價 → 代碼價；23:47 會長改：會費優惠價也綁代碼（→ 代碼會費價；後台沒填就不變）。代碼存在這台裝置（gs_promo_v1，不會過期），
   // 私訊連結 ?code= 進來週二填好、週四開賣回來還在。金額一律以伺服器為準，這裡只是預估和顯示
   const PROMO = 'gs_promo_v1';
+  // v13（12/15 會長）：開賣前測試連結。網址帶 ?tester=… 就記在這台裝置，之後下單、看摘要都帶上；網址上的拿掉，避免截圖或轉傳時外流
+  const TESTER = 'gs_tester_v1';
+  let tester = '';
+  try {
+    const q = new URLSearchParams(location.search), t = (q.get('tester') || '').trim();
+    if (t) { localStorage.setItem(TESTER, t); q.delete('tester'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); }
+    tester = localStorage.getItem(TESTER) || '';
+  } catch (x) { /* 無痕模式：只在這一頁有效 */ const t = new URLSearchParams(location.search).get('tester'); if (t) tester = t.trim(); }
   const promo = { code: '', ok: false, err: '', busy: false, skip: false };
   try { const p0 = JSON.parse(localStorage.getItem(PROMO) || 'null'); if (p0 && p0.code) { promo.code = String(p0.code); promo.ok = !!p0.ok; } } catch (x) { /* 無痕模式 */ }
   const savePromo = () => { try { if (promo.code) localStorage.setItem(PROMO, JSON.stringify({ code: promo.code, ok: promo.ok, t: Date.now() })); else localStorage.removeItem(PROMO); } catch (x) { /* 無痕模式 */ } };
@@ -286,9 +294,9 @@ ${g('ship_enabled', true) === false ? '' : `<label class="tile"><input type="rad
         return;
       }
       const id = 'promo-in-' + (R._pid = (R._pid || 0) + 1);
-      el.innerHTML = `<div class="promo"><label class="promo-lab" for="${id}">優惠代碼</label>
+      el.innerHTML = `<div class="promo"><label class="promo-lab" for="${id}">早鳥優惠代碼</label>
 <div class="promo-row"><input class="input promo-in" id="${id}" maxlength="30" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${e(promo.code)}"><button type="button" class="btn btn-ghost promo-go"${promo.busy ? ' disabled' : ''}>${promo.busy ? '確認中…' : '套用'}</button></div>
-${promo.err ? `<span class="err" role="alert">${e(promo.err)}</span>` : `<span class="hint">在學生會 IG 公布影片下方留言領取，${e(promoEndShort())} 前有效</span>`}</div>`;
+${promo.err ? `<span class="err" role="alert">${e(promo.err)}</span>` : `<span class="hint">在學生會 Instagram 指定影片下方留言領取，${e(promoEndShort())} 前有效</span>`}</div>`;
       const inp = el.querySelector('.promo-in'), go = el.querySelector('.promo-go');
       go.addEventListener('click', () => applyPromo(inp.value, el.closest('#form') ? 'field' : 'product'));
       inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); applyPromo(inp.value, 'field'); } });
@@ -322,7 +330,7 @@ ${st.cashDay ? `<span class="lab-q" id="cash-q2" style="margin-top:14px">${e(st.
       el.innerHTML = `${one}<fieldset class="tiles"${one ? ' hidden' : ''}><legend class="vh">付款方式</legend>
 ${g('transfer_enabled', true) === false ? '' : `<label class="tile"><input type="radio" name="pay" value="transfer"${st.pay === 'transfer' ? ' checked' : ''}><span class="t">轉帳</span><span class="p"></span><span class="d">送出後 ${g('transfer_hold_days', 3)} 天內轉帳到學生會郵局帳戶。</span></label>`}
 ${g('cash_enabled', true) === false ? '' : `<label class="tile"><input type="radio" name="pay" value="cash"${st.pay === 'cash' ? ' checked' : ''}><span class="t">到辦公室付現金</span><span class="p"></span><span class="d">${e(cash)}</span></label>`}</fieldset>
-<div class="field last5"${st.pay === 'transfer' ? '' : ' hidden'} style="margin-top:16px"><label for="b-last5">轉帳帳戶的帳號後五碼</label><input class="input" id="b-last5" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="5 個數字"><span class="hint">填你要用來轉帳的那個帳戶「存款帳號」的最後 5 碼（不是金融卡卡號），開頭是 0 也要填；我們用它和金額對帳。從銀行、郵局或 LINE Bank 的帳戶轉過來都可以，街口、LINE Pay 等電子支付不行；一筆訂單轉一次，不要和別人合併轉帳。郵局填存簿帳號（14 碼）的最後 5 碼。之後換帳戶轉帳，可以到訂單頁改。</span></div>
+<div class="field last5"${st.pay === 'transfer' ? '' : ' hidden'} style="margin-top:16px"><label for="b-last5">轉帳帳戶的帳號後五碼</label><input class="input" id="b-last5" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="5 個數字"><div class="hint last5-h"><p>請填寫預計用於轉帳的存款帳號末 5 碼（非金融卡卡號），若末 5 碼以 0 開頭，也須完整填寫。學生會將依據帳號末 5 碼及轉帳金額進行對帳。</p><ul><li>可使用銀行、郵局或 LINE Bank 帳戶轉帳，不接受街口支付、LINE Pay 等電子支付方式。</li><li>若使用郵局帳戶，請填寫 14 碼存簿帳號的末 5 碼。</li><li>每筆訂單請分別轉帳，勿將多筆訂單的款項合併轉帳。</li><li>若後續更換轉帳帳戶，可至「我的訂單」修改帳號末 5 碼。</li></ul></div></div>
 ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} style="margin-top:16px">${pick}
 <span class="hint">送出後還可以在訂單頁改時段。</span></div>` : ''}`;
       el.querySelectorAll('input[name=pay]').forEach((r) => r.addEventListener('change', () => {
@@ -474,6 +482,7 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
   function payload() {
     const ship = st.delivery === 'ship';
     return {
+      ...(tester ? { tester_key: tester } : {}),
       buyer_name: fv('b-name'), phone: GS.normPhone(fv('b-phone')), email: GS.cleanEmail(fv('b-email')),
       delivery: st.delivery, payment_method: st.pay, payer_last5: st.pay === 'transfer' ? fv('b-last5').normalize('NFKC').replace(/\s+/g, '') : null,
       cash_session: cashSlot() ? cashSlot().id : null,
@@ -680,7 +689,8 @@ ${p.buyer_sid ? `<dt>學號</dt><dd><b class="num sum-big">${e(p.buyer_sid)}</b>
     render(root) { Object.keys(R).forEach((k) => $$(`[data-block="${k}"]`, root).forEach(R[k])); },
     // 公用電腦：清掉草稿和這台裝置記住的訂單連結
     // 12/14：優惠代碼（gs_promo_v1）也一起清
-    clearLocal() { try { localStorage.removeItem(DRAFT); localStorage.removeItem('gs_tokens'); localStorage.removeItem(PROMO); } catch (x) { /* 無痕模式 */ } promo.code = ''; promo.ok = false; memStash.length = 0; },
+    tester: () => tester,
+    clearLocal() { try { localStorage.removeItem(DRAFT); localStorage.removeItem('gs_tokens'); localStorage.removeItem(PROMO); localStorage.removeItem(TESTER); } catch (x) { /* 無痕模式 */ } promo.code = ''; promo.ok = false; memStash.length = 0; },
     onChange(fn) { subs.push(fn); },
     // 讀規則；回傳 catalog（讀不到時丟錯）
     init() {

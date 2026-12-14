@@ -115,6 +115,12 @@ html.snap-intro{scroll-snap-type:y proximity}
 .price2 .lab{font-size:14px;color:var(--muted);min-width:5em}
 .price2 b{font:800 26px/1 var(--grot)}
 .price2 .note{font-size:13.5px;color:var(--muted);line-height:1.55}
+.price2 .note:empty{display:none}
+.ship-note{margin:10px 0 0;line-height:1.6}   /* 12/15：運費兩種價格都要付（范魁 12/14 23:11） */
+.last5-h p{margin:0}
+.last5-h ul{margin:6px 0 0;padding-left:1.25em}
+.last5-h li+li{margin-top:3px}
+.promo-ask .promo-list{margin:10px 0 12px;padding-left:1.25em;line-height:1.7}
 .price2 .mkt b{font-size:20px;color:var(--muted)}
 .price2 .mkt s{text-decoration-thickness:2px}
 .m-price .mp-g{white-space:nowrap}

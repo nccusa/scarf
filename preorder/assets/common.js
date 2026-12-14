@@ -466,7 +466,7 @@
     GS.$$('img[data-img]').forEach((el) => { const u = im[el.dataset.img]; if (u && el.getAttribute('src') !== u) { el.src = u; el.removeAttribute('srcset'); } });
     GS.$$('[data-img-src]').forEach((el) => { const u = im[el.dataset.imgSrc]; if (u) el.dataset.src = u; });
     if (ct.title) GS.$$('[data-c="title"]').forEach((el) => { el.textContent = ct.title; });
-    if (cat && cat.test_mode && GS.api && !GS.api.isTest) GS.trialStrip();
+    if (GS.api && !GS.api.isTest && GS.trialFor(cat)) GS.trialStrip();
     GS.notice(ct.announcement);
     if (ct.ga4_id) GS.ga(ct.ga4_id); else GS.gaOff();
     if (/[?&]ck=1(&|$)/.test(location.search)) GS.consentBar(true);   // 測試環境預覽 Cookie 橫幅用（不會載 GA）
@@ -514,16 +514,17 @@
     // v12（12/13 會長）：優惠代碼。預購價改代碼價；23:47 起會費優惠價也折（後台有填代碼會費價時）；下單後付款前也可以在「我的訂單」補輸入，已經轉帳的不退差額
     const pr = cat && cat.promo, pEnd = pr && pr.until ? GS.dt(GS.endAt(pr.until)) : '';
     const memP = mem && pr && pr.member_price != null && cat && pr.member_price < cat.price_member;
-    const promoLine = pr && pr.set && pr.price != null ? `<li>優惠代碼${pEnd ? `（${pEnd} 前有效）` : ''}：${GS.pn('general')} ${GS.money(cat ? cat.price_general : pr.price)} 改成 ${GS.money(pr.price)}${memP ? `、${e(GS.pn('member'))} ${GS.money(cat.price_member)} 改成 ${GS.money(pr.member_price)}` : mem ? `；${e(GS.pn('member'))}不用代碼` : ''}。下單後、轉帳前也可以在「我的訂單」補輸入；<b>已經照原本金額轉帳的，不退差額</b>。</li>` : '';
+    const promoLine = pr && pr.set && pr.price != null ? `<li>早鳥優惠代碼${pEnd ? `（${pEnd} 前有效）` : ''}：${GS.pn('general')} ${GS.money(cat ? cat.price_general : pr.price)} 改成 ${GS.money(pr.price)}${memP ? `、${e(GS.pn('member'))} ${GS.money(cat.price_member)} 改成 ${GS.money(pr.member_price)}` : mem ? `；${e(GS.pn('member'))}不用代碼` : ''}。下單後、轉帳前也可以在「我的訂單」補輸入；<b>已經照原本金額轉帳的，不退差額</b>。</li>` : '';
     const payLine = tr && cash ? `送出後 ${hold} 天內轉帳到學生會郵局帳戶，或選一個時段到辦公室付現金。${noApp}期限內沒付款，訂單會取消。`
       : tr ? `送出後 ${hold} 天內轉帳到學生會郵局帳戶。${noApp}期限內沒付款，訂單會取消。`
       : '送出時選一個時段，到辦公室付現金。預購截止前沒付款，訂單會取消。';
     return `
 <section class="terms-sec" id="t-price"><h3>價格和付款</h3>
 <ul>
-<li>${GS.pn('general')} ${gen}；7-11 寄送每筆加運費 ${fee}。${maxq ? `一筆最多 ${maxq} 條。` : ''}</li>
+<li>${GS.pn('general')} ${gen}。${maxq ? `一筆最多 ${maxq} 條。` : ''}</li>
 ${promoLine}
-${mem ? `<li>${e(GS.pn('member'))} ${GS.money(cat ? cat.price_member : 340)}：有繳會費的同學每人 1 條，學號和姓名要對得上會費名單；到辦公室領或寄送都可以。</li>` : ''}
+${mem ? `<li>${e(GS.pn('member'))} ${GS.money(cat ? cat.price_member : 340)}：有繳會費的同學每人第一條，學號和姓名要對得上會費名單；到辦公室領或寄送都可以。</li>` : ''}
+<li>7-11 寄送每筆訂單另加運費 ${fee}${mem ? `（${GS.pn('general')}和${e(GS.pn('member'))}都一樣）` : ''}；到學生會辦公室領免運費。</li>
 <li>${payLine}</li>
 </ul></section>
 
@@ -614,6 +615,13 @@ ${mem ? `<li>${e(GS.pn('member'))} ${GS.money(cat ? cat.price_member : 340)}：�
     });
   };
 
+  // v13（12/15 會長）：這台裝置用過開賣前測試連結（core.js 記的；查單頁、LINE 頁沒載 core.js 就看 localStorage）
+  GS.isTester = () => {
+    if (GS.Order && GS.Order.tester && GS.Order.tester()) return true;
+    try { return !!localStorage.getItem('gs_tester_v1'); } catch (x) { return /[?&]tester=/.test(location.search); }
+  };
+  // 試營運橫條要不要出現：測試模式開著、而且已經可以下單（開賣前只有用測試連結打開的人看得到，一般人只看到倒數）
+  GS.trialFor = (cat) => !!(cat && cat.test_mode && (cat.is_open || GS.isTester()));
   // 正式網址的試營運：資料庫測試模式開著時，頁面最上方標示（訂單是測試訂單，試完會清掉）
   GS.trialStrip = () => {
     if (GS.$('.teststrip')) return;
@@ -621,7 +629,7 @@ ${mem ? `<li>${e(GS.pn('member'))} ${GS.money(cat ? cat.price_member : 340)}：�
     w.className = 'teststrip';
     w.innerHTML = `<div class="in"><span class="dot" aria-hidden="true"></span><b>試營運</b><span class="why">現在的訂單都是測試訂單，不會真的收錢，試完會清掉</span>
 <details class="more"><summary>說明</summary><div class="pop">
-<p>訂單會存進學生會的資料庫，但標記為測試，不會收錢也不會寄東西。訂單頁可以按「模擬付款」看付款後的畫面。</p>
+<p>訂單會存進學生會的資料庫，但標記為測試：不用轉帳、不會寄東西，正式開賣前會清掉。</p>
 <div class="acts"><a class="linkbtn" href="admin/index.html" style="display:inline-flex;align-items:center">開後台</a><button type="button" class="linkbtn" id="gs-replay">重播開場動畫</button></div></div></details></div>`;
     document.body.prepend(w);
     GS.topPad();

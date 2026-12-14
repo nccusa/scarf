@@ -74,9 +74,13 @@
       const parts = [n ? `${n} 條${e(GS.pn('general'))}從 ${gp} 變 <b>${pp}</b>` : '', nm ? `${nm} 條${e(GS.pn('member'))}從 ${GS.money(O.memList())} 變 <b>${GS.money(cat.promo.member_price)}</b>` : ''].filter(Boolean);
       const save = n * (O.listPrice() - cat.promo.price) + nm * (O.memList() - (cat.promo.member_price || 0));
       const d = document.createElement('dialog'); d.className = 'ask promo-ask';
-      d.innerHTML = `<h3 class="h3">有優惠代碼嗎？</h3>
-<p>在學生會 IG 公布影片留言就領得到（${e(O.promoEnd())} 前有效）。輸入後，${parts.join('、')}，這筆一共少 <b>${GS.money(save)}</b>。</p>
-<div class="promo-row"><input class="input promo-in" id="ask-code" maxlength="30" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="優惠代碼" value="${e(O.promo.code)}"><button type="button" class="btn btn-primary" data-r="apply">套用</button></div>
+      // 12/15 01:22 會長給的文字（金額、期限照後台設定；代碼不折會費優惠價時，不寫會費那一行）
+      const nt = (v) => 'NT' + GS.money(v), withMem = O.memPromo() && cat.member_price_enabled !== false;
+      d.innerHTML = `<h3 class="h3">有早鳥優惠代碼嗎？</h3>
+<p>只要至學生會 Instagram 指定影片下方留言，即可取得早鳥優惠代碼！使用期限至 ${e(O.promoEnd())}${withMem ? '，且可與會費優惠同時使用' : ''}。</p>
+<ul class="promo-list"><li>一般${e(GS.pn('general'))}：${nt(O.listPrice())} → <b>${nt(cat.promo.price)}</b>／條</li>${withMem ? `<li>${e(GS.pn('member'))}：${nt(O.memList())} → <b>${nt(cat.promo.member_price)}</b>／條</li>` : ''}</ul>
+<p>記得在送出訂單前輸入早鳥優惠代碼，享有更優惠的預購價格！</p>
+<div class="promo-row"><input class="input promo-in" id="ask-code" maxlength="30" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="早鳥優惠代碼" value="${e(O.promo.code)}"><button type="button" class="btn btn-primary" data-r="apply">套用</button></div>
 <p class="err" id="ask-err" role="alert" hidden></p>
 <div class="row"><button type="button" class="btn btn-ghost" data-r="skip">不用代碼，直接以 ${GS.money(x.total)} 結帳</button></div>`;
       document.body.appendChild(d);
@@ -134,8 +138,11 @@
     // 試作頁：網址加 ?preview=countdown 先看開賣前的樣子（70 秒後開賣；倒數到 0 會改讀真正的開賣狀態）
     if (GS.api.isTest && /[?&]preview=countdown\b/.test(location.search)) Object.assign(cat, { is_open: false, not_yet: true, sales: 'not_yet', preorder_open_at: new Date(Date.now() + 70e3).toISOString() });
     const goBtn = $('#go'), goLab = goBtn.textContent;
-    if (!cat.is_open) {
-      const n = $('#closed'); n.textContent = O.closedText(); n.hidden = false; goBtn.disabled = true; goBtn.textContent = cat.closed ? '預購已截止' : '預購還沒開始';
+    // v13（12/15 會長）：開賣前、測試模式、帶著測試連結 → 表單照樣能用（一般人看到的是倒數、按鈕不能按）
+    if (!cat.is_open && cat.not_yet && cat.test_mode && O.tester()) {
+      const n = $('#closed'); n.textContent = '你是用開賣前測試連結進來的：可以下測試單。一般人現在看到的是開賣倒數，按鈕寫「預購即將啟動…」、不能按。'; n.hidden = false;
+    } else if (!cat.is_open) {
+      const n = $('#closed'); n.textContent = O.closedText(); n.hidden = false; goBtn.disabled = true; goBtn.textContent = cat.closed ? '預購已截止' : '預購即將啟動…';   // 12/15 01:18 會長
       // 12/13：還沒開賣時倒數（第一屏和表單上面），時間到了按鈕自己打開，不用重新整理
       if (cat.not_yet && cat.preorder_open_at) {
         n.insertAdjacentHTML('beforeend', ' <span class="cd-inline">還有 <b data-cd></b></span>');
