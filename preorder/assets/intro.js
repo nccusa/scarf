@@ -16,7 +16,7 @@
   const HD = (() => { const c = navigator.connection; return !(c && (c.saveData || /(^|-)2g|3g/.test(c.effectiveType || ''))); })();
   const V = '?v=48x';  // 換圖時改這裡，避免手機用到舊的快取
   // 一進來先自動播一小段（領巾往下掉），之後才跟著捲動；捲動從這一格接著播
-  const AUTO_P = 0.16, AUTO_MS = 1100;
+  const AUTO_P = 0.16;   // 12/14 23:46 起不自動播了，只用來決定先下載前面幾格
   const SETS = { wide: { dir: 'intro/', hd: 'intro/hd/', w: 1920, h: 1080 }, tall: { dir: 'intro/m/', hd: 'intro/m/hd/', w: 1100, h: 1300 } };
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -187,7 +187,7 @@
       const tl = performance.now(), marks = [25, 50, 75, 100];
       const loading = film.load();
       loading.then(() => GS.track('intro_loaded', { load_ms: Math.round(performance.now() - tl), frames: NF, hd: HD ? 1 : 0 }));
-      let p = 0, target = 0, f = 0, raf = 0, base0 = 0, prev = 0, autoDone = false;
+      let p = 0, target = 0, f = 0, raf = 0, prev = 0;
       const coarse = matchMedia('(pointer:coarse)').matches;
       // 平滑：用時間算（不管螢幕 60 或 120Hz 都一樣），捲動一格一格跳的時候畫面還是連續地追上去
       const TAU = coarse ? 0.12 : 0.16;
@@ -207,18 +207,9 @@
         // 12/14：頁面有 scroll-padding-top（給錨點留標題列的空間），吸附會停早那麼多 → 吸附點往下補同樣的距離，才會剛好停在最後一格
         const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
         snap.style.top = Math.max(0, span + pad) + 'px';
-        f = span > 0 ? clamp(-host.getBoundingClientRect().top / span, 0, 1) : 1; target = Math.max(base0 + (1 - base0) * f, f >= 1 ? 1 : 0);
+        f = span > 0 ? clamp(-host.getBoundingClientRect().top / span, 0, 1) : 1; target = f;
       };
-      // 自動播的時候同學自己開始滑，就停止自動播，交給捲動（不然畫面會比手指快）
-      let autoStop = false;
-      const takeOver = () => { autoStop = true; };
-      addEventListener('wheel', takeOver, { passive: true, once: true }); addEventListener('touchmove', takeOver, { passive: true, once: true });
-      // 自動播一小段：等前幾格載好就從第一格播到 AUTO_P，捲動從那裡接著
-      Promise.race([loading, new Promise((r) => setTimeout(r, 900))]).then(() => {
-        let t0 = 0;
-        const step = (now) => { if (!t0) t0 = now; const k = autoStop ? 1 : clamp((now - t0) / AUTO_MS, 0, 1); if (!autoStop) base0 = AUTO_P * (1 - Math.pow(1 - k, 3)); kick(); if (k < 1) requestAnimationFrame(step); else { autoDone = true; kick(); } };
-        requestAnimationFrame(step);
-      });
+      // 12/14 23:46 會長：一進來自動往前播一小段看起來像頓一下 → 拿掉，停在第一格、「往下滑」提示馬上出現，之後完全跟著捲動
       const tick = (now) => {
         raf = 0;
         const dt = prev ? Math.min((now - prev) / 1000, 0.1) : 1 / 60; prev = now;
@@ -226,7 +217,7 @@
         if (Math.abs(target - p) < 0.0004) p = target;
         const s = film.draw(p);
         if (onFrame) onFrame(s, p);
-        if (cue) { const on = autoDone && f < 0.01; if (cue.classList.contains('on') !== on) { cue.classList.toggle('on', on); cue.tabIndex = on ? 0 : -1; } }
+        if (cue) { const on = f < 0.01; if (cue.classList.contains('on') !== on) { cue.classList.toggle('on', on); cue.tabIndex = on ? 0 : -1; } }
         if (replay) replay.hidden = p < 0.9;
         bar.style.transform = 'scaleX(' + p.toFixed(4) + ')'; bar.classList.toggle('off', p > 0.985);
         if (p > 0.985 && !host.classList.contains('ended')) host.classList.add('ended');
