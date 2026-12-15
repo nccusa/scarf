@@ -182,7 +182,7 @@ html.snap-intro{scroll-snap-type:y proximity}
 .know3 li{position:relative;padding-left:16px}.know3 li::before{content:"";position:absolute;left:0;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--navy)}
 
 .mem-use small{white-space:nowrap;font-size:inherit;font-weight:400}
-.m-terms-d small{display:block;margin-left:0}
+.meta .m-terms-d small{display:block;margin-left:0}   /* 12/15 會長：沒對齊（.meta dd small 的 margin-left 4px 蓋過來） */
 
 /* 12/13 檢查回報 */
 .thumbs{overflow-y:hidden;scrollbar-width:none}

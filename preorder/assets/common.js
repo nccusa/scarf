@@ -511,10 +511,10 @@
     // 12/9 會長：之後可能不開放付現金 → 付款那句照後台「開賣設定 → 領取和付款方式」的開關寫
     const tr = !cat || cat.transfer_enabled !== false, cash = !cat || cat.cash_enabled !== false;
     const noApp = '請用銀行或郵局帳戶轉帳，不要用街口、LINE Pay。';
-    // v12（12/13 會長）：優惠代碼。預購價改代碼價；23:47 起會費優惠價也折（後台有填代碼會費價時）；下單後付款前也可以在「我的訂單」補輸入，已經轉帳的不退差額
+    // v12（12/13 會長）：優惠代碼。預購價改代碼價；23:47 起會費優惠價也折（後台有填代碼會費價時）；12/15 會長：只能在送出訂單前輸入，不能補
     const pr = cat && cat.promo, pEnd = pr && pr.until ? GS.dt(GS.endAt(pr.until)) : '';
     const memP = mem && pr && pr.member_price != null && cat && pr.member_price < cat.price_member;
-    const promoLine = pr && pr.set && pr.price != null ? `<li>早鳥優惠代碼${pEnd ? `（${pEnd} 前有效）` : ''}：${GS.pn('general')} ${GS.money(cat ? cat.price_general : pr.price)} 改成 ${GS.money(pr.price)}${memP ? `、${e(GS.pn('member'))} ${GS.money(cat.price_member)} 改成 ${GS.money(pr.member_price)}` : mem ? `；${e(GS.pn('member'))}不用代碼` : ''}。下單後、轉帳前也可以在「我的訂單」補輸入；<b>已經照原本金額轉帳的，不退差額</b>。</li>` : '';
+    const promoLine = pr && pr.set && pr.price != null ? `<li>早鳥優惠代碼${pEnd ? `（${pEnd} 前有效）` : ''}：${GS.pn('general')} ${GS.money(cat ? cat.price_general : pr.price)} 改成 ${GS.money(pr.price)}${memP ? `、${e(GS.pn('member'))} ${GS.money(cat.price_member)} 改成 ${GS.money(pr.member_price)}` : mem ? `；${e(GS.pn('member'))}不用代碼` : ''}。<b>要在送出訂單前輸入，訂單成立後不能補輸入</b>。</li>` : '';   // 12/15 會長關掉補輸入
     const payLine = tr && cash ? `送出後 ${hold} 天內轉帳到學生會郵局帳戶，或選一個時段到辦公室付現金。${noApp}期限內沒付款，訂單會取消。`
       : tr ? `送出後 ${hold} 天內轉帳到學生會郵局帳戶。${noApp}期限內沒付款，訂單會取消。`
       : '送出時選一個時段，到辦公室付現金。預購截止前沒付款，訂單會取消。';

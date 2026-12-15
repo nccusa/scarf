@@ -2,6 +2,9 @@
 (function () {
   const C = window.GS_CONFIG, GS = window.GS, $ = GS.$, $$ = GS.$$, e = GS.esc, T = GS.pending;
   const view = $('#view');
+  // 12/15 11:09 會長：關掉「補輸入早鳥優惠代碼」（轉帳沒辦法即時顯示，同學可能先轉帳再補、再要求退差額）。
+  // 代碼只能在送出訂單前輸入；資料庫 gs_apply_promo 也收回匿名執行權（gs_100_v13）。要重新打開把這裡改 true、權限加回來
+  const PROMO_LATER = false;
   let cat = null;
   const S = C.seller;
   $('#foot').innerHTML = `<div class="in"><div class="sa"><img src="assets/sa-mark.svg" alt="" width="34" height="34"><span><strong>${e(S.name)}</strong>（賣方）</span></div><p>Email <a href="mailto:${e(S.email)}">${e(S.email)}</a>・IG <a href="${e(S.instagramUrl)}" target="_blank" rel="noopener">${e(S.instagram)}</a></p><p id="keynote" hidden>這一頁的網址等於這筆訂單的鑰匙，請不要轉給別人。</p></div>`;
@@ -142,7 +145,7 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
       const g = its.filter((i) => !i.is_member_price && i.unit_price > p.price), m = its.filter((i) => i.is_member_price && p.member_price != null && i.unit_price > p.member_price);
       return [g.length ? `${g.length} 條${e(GS.pn('general'))}從 ${GS.money(g[0].unit_price)} 變 ${GS.money(p.price)}` : '', m.length ? `${m.length} 條${e(GS.pn('member'))}從 ${GS.money(m[0].unit_price)} 變 ${GS.money(p.member_price)}` : ''].filter(Boolean).join('、');
     };
-    if (o.promo && o.promo.can_apply) {
+    if (PROMO_LATER && o.promo && o.promo.can_apply) {
       const end = o.promo.until ? GS.dt(GS.endAt(o.promo.until)) : '';
       html += `
 <section class="card no-print" aria-labelledby="h-promo">

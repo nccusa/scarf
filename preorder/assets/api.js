@@ -78,7 +78,7 @@
   };
   // 測試環境的後台身分（90_test_seed.sql 建的「測試管理員」）
   const TEST_ADMIN = '00000000-0000-4000-8000-00000000a001';
-  const TEST_DB = 'idb://gs-preorder-test-v27';
+  const TEST_DB = 'idb://gs-preorder-test-v28';
   let dbPromise = null;
   // PGlite 的程式和資料都放在網站自己的資料夾。pglite.data 包在 pglite-data.wasm 的自訂區段裡
   //（預覽頁不服務 .data 副檔名，見 tools/pack_data_wasm.py），這裡取回來交給 PGlite。
@@ -111,11 +111,11 @@
           const st = await (await fetch(BASE + 'data/711.json?v=' + (GS.STORES_V || ''), { cache: 'no-cache' })).text();
           await db.query('select gs.load_stores_711($1::jsonb)', [st]);
         } catch (e) { console.warn('門市清單沒有匯入測試資料庫（下單不檢查店號）', e); }
-        // v12（12/13 會長）：試作頁照預定的方案設定：預購價 440、優惠代碼 NCCUSA27（代碼價 390，12/27 23:59 前有效）。
+        // v12（12/13 會長）：試作頁照預定的方案設定：預購價 440、優惠代碼 NCCUSA27（代碼價 390，12/24 23:59 前有效，12/15 會長改）。
         // 自動化測試（Playwright 等，navigator.webdriver）預設不套，舊的網頁測試照 390 算；要測代碼的測試在 localStorage 放 gs_trial_promo=1
         let trial = !navigator.webdriver;
         try { if (localStorage.getItem('gs_trial_promo') === '1') trial = true; } catch (e) { /* 無痕模式 */ }
-        if (trial) await db.exec("update gs.settings set price_general = 440, price_member = 390, promo_code = 'NCCUSA27', promo_price = 390, promo_member_price = 340, promo_until = '2026-12-28 00:00:00+08', preorder_open_at = '2026-12-17 12:00:00+08', preorder_close_at = '2027-01-06 23:59:00+08', cash_enabled = false where id = 1");
+        if (trial) await db.exec("update gs.settings set price_general = 440, price_member = 390, promo_code = 'NCCUSA27', promo_price = 390, promo_member_price = 340, promo_until = '2026-12-25 00:00:00+08', preorder_open_at = '2026-12-17 12:00:00+08', preorder_close_at = '2027-01-06 23:59:00+08', cash_enabled = false where id = 1");
       }
       // v13 測試用：localStorage 放 gs_tester_gate=1 → 開賣前測試連結的情境（開賣還沒到、測試連結 tk_local_test）
       try { if (localStorage.getItem('gs_tester_gate') === '1') await db.exec("update gs.settings set test_mode = true, sales_state = 'auto', tester_key = 'tk_local_test', preorder_open_at = now() + interval '2 days' where id = 1"); } catch (e) { /* 無痕模式 */ }
