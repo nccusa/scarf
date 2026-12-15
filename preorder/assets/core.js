@@ -180,8 +180,8 @@
     const nMem = pcValid() ? st.pc.matched : filled - liveBad;
     const sub = nMem * mp + (st.qty - nMem) * gp;
     const lines = [];
-    if (nMem) lines.push([`${GS.pn('member')} ${promoOk() && memPromo() ? `（優惠代碼）${GS.money(mp)}` : GS.money(mp)} × ${nMem}`, GS.money(nMem * mp)]);
-    if (st.qty - nMem) lines.push([`${GS.pn('general')} ${promoOk() ? `（優惠代碼）${GS.money(gp)}` : GS.money(gp)} × ${st.qty - nMem}`, GS.money((st.qty - nMem) * gp)]);
+    if (nMem) lines.push([`${GS.pn('member')}${promoOk() && memPromo() ? `（早鳥優惠）${GS.money(mp)}` : ' ' + GS.money(mp)} × ${nMem}`, GS.money(nMem * mp)]);
+    if (st.qty - nMem) lines.push([`${GS.pn('general')}${promoOk() ? `（早鳥優惠）${GS.money(gp)}` : ' ' + GS.money(gp)} × ${st.qty - nMem}`, GS.money((st.qty - nMem) * gp)]);
     if (ship) lines.push(['7-11 運費', GS.money(fee)]);
     const note = pending ? `填好學號和姓名就會比對${GS.pn('member')}，比對不到的那條算${GS.pn('general')}（每條多 ${GS.money(gp - mp)}）` : '';   // 12/14：有即時比對了，不寫「看摘要時才比對」
     return { sub, fee: ship ? fee : 0, total: sub + (ship ? fee : 0), qty: st.qty, nMem, nGen: st.qty - nMem, filled, pending, lines, note, promo: promoOk(),
@@ -240,8 +240,8 @@ ${st.members.length < room ? `<button type="button" class="linkbtn small" data-a
       const pk = ct.pickup_info || `${GS.Info ? GS.Info.pickupText(cat) : ''}，帶領取碼來拿；領取地點會在到貨通知寫清楚。`;   // 12/14：會辦搬遷中，不寫地點
       const sp = ct.ship_info || (GS.Info ? GS.Info.shipText(cat) : '貨到後依序寄出') + '。';
       // 12/13 試匯入：校內的維德門市收不到交貨便（後台「寄送說明」已經寫了就不重複）
-      // 12/13 范魁：寫清楚是哪一家（商7）；12/13 會長：寒假不寄送，請填開學後方便取件的門市
-      const spNote = (/維德/.test(sp) ? '' : '校內的維德門市（商7）不能收 7-11 寄送。') + (/開學後方便/.test(sp) ? '' : '請填開學後方便取件的門市。');
+      // 12/13 范魁：寫清楚是哪一家（商7）；12/15 會長改成 2/15 起寄出 → 請填那時方便取件的門市
+      const spNote = (/維德/.test(sp) ? '' : '校內的維德門市（商7）不能收 7-11 寄送。') + (/方便取件/.test(sp) ? '' : '請填寄到時方便取件的門市。');
       if (st.delivery === 'ship') GS.stores.load();
       el.innerHTML = `<fieldset class="tiles"><legend class="vh">怎麼拿到領巾</legend>
 ${g('pickup_enabled', true) === false ? '' : `<label class="tile"><input type="radio" name="delivery" value="pickup"${st.delivery === 'pickup' ? ' checked' : ''}><span class="t">到學生會辦公室領</span><span class="p">免運費</span><span class="d">${e(pk)}</span></label>`}
@@ -607,38 +607,54 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
     }).join('')}</ul>${pc.limited ? '<p class="small muted">同一個網路一小時內能比對的人數有限制，可以晚一點再試，或改用手機網路。</p>' : ''}${rows.some((it) => it.state === 'nomatch') ? '<p class="small muted">比對不到可能是學號或姓名打錯，可以關掉摘要改好再看一次；確定有繳會費的話，送出後私訊學生會，我們人工確認。</p>' : ''}`;
   }
 
-  // ---------- 確認：摘要＋四項勾選＋送出 ----------
-  const storeAddr = (id) => { const s = GS.stores.get(id); if (!s || !s.addr) return ''; const n = GS.storeCheck(id).note; return `<br><span class="small muted sysf">${e(s.addr)}${n ? `（${e(n)}）` : ''}</span>`; };
+  // ---------- 確認：摘要＋勾選＋送出 ----------
+  // 12/15 11:54 會長：排版難讀 → 金額放最上面、分「訂單內容／聯絡資料／送出前請確認」三段，每列同樣字級，說明小字放值的下面；
+  // 勾選改成兩項＋同意（文字照會長給的；「到拿到前不能取消、7 天內退貨」那項不寫）
+  const storeAddr = (id) => { const s = GS.stores.get(id); if (!s || !s.addr) return ''; const n = GS.storeCheck(id).note; return `<span class="sysf">${e(s.addr)}</span>${n ? `（${e(n)}）` : ''}`; };
   function confirmHtml(opts) {
     const p = payload(), x = estimate();
     const th = g('threshold', 300);
     const pickupT = GS.Info ? GS.Info.pickupText(cat) : '';
+    const shipT = GS.Info ? GS.Info.shipText(cat) : '貨到後依序寄出';
     const edit = (step, label) => (opts && opts.edit ? ` <button type="button" class="linkbtn small" data-edit="${step}">改${label}</button>` : '');
-    return `<dl class="sum">
-<dt>數量</dt><dd>${p.items.length} 條${x.nMem ? `（${e(GS.pn('member'))} ${x.nMem} 條）` : ''}${edit('qty', '數量')}</dd>
-${pcValid() ? `<dt>會費名單比對</dt><dd>${memberResultHtml()}</dd>` : ''}
-<dt>預估金額</dt><dd><b class="num" style="font-size:20px">${GS.money(x.total)}</b>　<span class="small muted">${e(x.text)}</span>${promoOk() ? `<br><span class="small">已套用優惠代碼 <b>${e(promo.code)}</b></span>` : ''}</dd>
-<dt>怎麼拿</dt><dd>${p.delivery === 'ship' ? `7-11 寄送：<b class="sysf">${e(p.shipment.store_name)}</b>（${e(p.shipment.store_id)}）${storeAddr(p.shipment.store_id)}，收件人 ${e(p.shipment.recipient_name)}` : `到學生會辦公室領，${e(pickupT)}`}${edit('delivery', '領取方式')}</dd>
-<dt>付款</dt><dd>${p.payment_method === 'transfer' ? `轉帳，送出後 ${g('transfer_hold_days', 3)} 天內（帳號後五碼 ${e(p.payer_last5)}）` : cashSlot() ? `到${e(cashSlot().place)}付現金，<b>${e(slotText(cashSlot()))}</b>` : '到辦公室付現金，預購截止前付清'}${edit('pay', '付款')}</dd>
-<dt>訂購人</dt><dd>${e(p.buyer_name)}${edit('contact', '聯絡資料')}</dd>
-<dt>手機</dt><dd><b class="num sum-big">${e(GS.phoneShow(p.phone))}</b><br><span class="small muted">領取或寄送有狀況時會打這支，請再看一次有沒有打錯。</span></dd>
-${p.buyer_sid ? `<dt>學號</dt><dd><b class="num sum-big">${e(p.buyer_sid)}</b><br><span class="small muted">領取時掃學生證要對得上，請對照學生證再看一次。</span></dd>` : ''}
-<dt>Email</dt><dd><b class="sum-mail">${e(p.email)}</b><br><span class="small muted">確認信和到貨通知寄到這裡，請再看一次有沒有打錯。</span></dd>
-<dt>截止</dt><dd>${cat && cat.preorder_close_at ? GS.dt(cat.preorder_close_at) : T(null)}</dd></dl>
-<div class="checks" style="margin-top:18px">${[
-      `這是預購：滿 ${th} 條才製作，沒滿全額退款。辦公室領取${e(pickupT)}，寄送的${e(GS.Info ? GS.Info.shipText(cat) : '貨到後寄出')}。`,
-      '領巾圖片是示意圖，結單前會公布廠商打樣的實物照片。',
-      '預購截止、學生會向廠商下單後，到拿到領巾前不能取消；拿到後 7 天內可以不說明理由退貨。',
+    const row = (k, v, note) => `<div class="cf-row"><dt>${k}</dt><dd>${v}${note ? `<span class="cf-note">${note}</span>` : ''}</dd></div>`;
+    const ship = p.delivery === 'ship';
+    const pay = p.payment_method === 'transfer'
+      ? [`轉帳，送出後 ${g('transfer_hold_days', 3)} 天內`, `帳號末 5 碼 <span class="num">${e(p.payer_last5)}</span>`]
+      : cashSlot() ? [`到${e(cashSlot().place)}付現金`, e(slotText(cashSlot()))] : ['到辦公室付現金', '預購截止前付清'];
+    return `<div class="cf">
+<div class="cf-total"><span class="cf-k">預估金額</span><b class="num cf-amt">${GS.money(x.total)}</b><span class="cf-sub">${e(x.text)}</span>${promoOk() ? `<span class="cf-sub">已套用早鳥優惠代碼 <b>${e(promo.code)}</b></span>` : ''}</div>
+${pcValid() ? `<h3 class="cf-h">會費名單比對</h3><div class="cf-pc">${memberResultHtml()}</div>` : ''}
+<h3 class="cf-h">訂單內容</h3>
+<dl class="cf-list">
+${row('數量', `${p.items.length} 條${x.nMem ? `（${e(GS.pn('member'))} ${x.nMem} 條）` : ''}${edit('qty', '數量')}`)}
+${ship ? row('領取方式', `7-11 寄送：<span class="sysf">${e(p.shipment.store_name)}</span>（${e(p.shipment.store_id)}）${edit('delivery', '領取方式')}`, [storeAddr(p.shipment.store_id), `收件人 ${e(p.shipment.recipient_name)}`, e(shipT)].filter(Boolean).join('<br>'))
+        : row('領取方式', `到學生會辦公室領${edit('delivery', '領取方式')}`, e(pickupT))}
+${row('付款', pay[0] + edit('pay', '付款'), pay[1])}
+${row('預購截止', cat && cat.preorder_close_at ? GS.dt(cat.preorder_close_at) : T(null))}
+</dl>
+<h3 class="cf-h">聯絡資料<span class="cf-hint">請再看一次有沒有打錯</span></h3>
+<dl class="cf-list">
+${row('訂購人', e(p.buyer_name) + edit('contact', '聯絡資料'))}
+${row('手機', `<span class="num">${e(GS.phoneShow(p.phone))}</span>`, '領取或寄送有狀況時會打這支')}
+${p.buyer_sid ? row('學號', `<span class="num">${e(p.buyer_sid)}</span>`, '領取時掃學生證要對得上') : ''}
+${row('Email', `<span class="cf-mail">${e(p.email)}</span>`, '確認信和到貨通知寄到這裡')}
+</dl>
+<h3 class="cf-h">送出前請確認</h3>
+<div class="checks">${[
+      `此為預購，若未達起訂量 ${th} 條將全額退款。辦公室領取${e(pickupT)}，寄送${e(shipT.replace(/^預計\s*/, '預計於 '))}，實際寄出時段學生會將以 Email 及社群公告提醒，亦可綁定 LINE 帳號隨時查詢訂單狀況。`,
+      '領巾圖片為示意圖僅供參考，產品以實物為準。',
       '我看過也同意<button type="button" class="linkbtn" data-term="t-group">預購須知</button>和<span class="nw"><button type="button" class="linkbtn" data-term="t-privacy">個人資料蒐集告知</button>。</span>',
     ].map((t, i) => `<label class="check"><input type="checkbox" id="ck${i}"><span>${t}</span></label>`).join('')}</div>
-<p class="err" id="send-err" role="alert" hidden style="margin-top:10px"></p>`;
+<p class="err" id="send-err" role="alert" hidden style="margin-top:10px"></p></div>`;
   }
   const T = GS.pending;
   let sending = false;
   async function submit(btn) {
     if (sending) return;
     const er = $('#send-err');
-    if (!$$('.checks input').every((c) => c.checked)) { er.textContent = '請先勾選上面四項，確認後才能送出。'; er.hidden = false; return; }
+    const cks = $$('.checks input');
+    if (!cks.every((c) => c.checked)) { er.textContent = `請先勾選上面${cks.length === 3 ? '三' : cks.length}項，確認後才能送出。`; er.hidden = false; return; }
     sending = true; er.hidden = true;
     const label = btn.innerHTML; btn.disabled = true; btn.textContent = '送出中…';
     const undo = () => { btn.disabled = false; btn.innerHTML = label; sending = false; };

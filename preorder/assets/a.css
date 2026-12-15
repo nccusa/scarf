@@ -239,3 +239,22 @@ html{scroll-padding-bottom:96px}
 /* 12/14 03:18 會長：確認清單最後一項的文字比勾選框低 → 文字裡的「預購須知」「個人資料蒐集告知」按鈕照一般連結排，不撐高那一行 */
 .check .linkbtn{min-height:0;font:inherit;line-height:inherit;vertical-align:baseline}
 
+
+/* 12/15 11:54 會長：確認訂單排版（金額在上、分三段、每列同樣字級、說明小字放下面） */
+.cf-total{display:flex;flex-direction:column;gap:2px;padding:14px 16px;border-radius:12px;background:var(--paper);margin:4px 0 6px}
+.cf-k{font-size:13px;color:var(--muted)}
+.cf-amt{font-size:30px;line-height:1.2;letter-spacing:.01em}
+.cf-sub{font-size:13.5px;color:var(--ink-2);line-height:1.6}
+.cf-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:22px 0 2px;font-size:15px;font-weight:700;color:var(--ink)}
+.cf-hint{font-size:12.5px;font-weight:400;color:var(--muted)}
+.cf-list{margin:0}
+.cf-row{display:grid;grid-template-columns:5em minmax(0,1fr);gap:14px;padding:11px 0;border-top:1px solid var(--hair)}
+.cf-row dt{margin:0;font-size:13.5px;line-height:1.65;color:var(--muted);white-space:nowrap}
+.cf-row dd{margin:0;font-size:15px;line-height:1.65;color:var(--ink);overflow-wrap:anywhere}
+.cf-row .num{font-weight:600;letter-spacing:.02em}
+.cf-note{display:block;margin-top:2px;font-size:13px;line-height:1.6;color:var(--muted)}
+.cf-mail{font-weight:600;word-break:break-all}
+.cf-pc{padding-top:4px}
+.cf .checks{border-bottom:1px solid var(--hair)}
+.cf .check{font-size:14.5px;line-height:1.7;padding:13px 0}
+@media (max-width:420px){.cf-row{grid-template-columns:4.4em minmax(0,1fr);gap:10px}.cf-amt{font-size:27px}}
