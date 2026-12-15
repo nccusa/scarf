@@ -201,7 +201,8 @@
       // 12/14 18:16 會長：畫面底部 2px 細進度線，讓人知道是在播、不是卡住；播完淡掉
       const bar = document.createElement('div'); bar.className = 'intro-bar'; bar.setAttribute('aria-hidden', 'true');
       (box.closest('.pin') || host).appendChild(bar);
-      document.documentElement.classList.add('snap-intro');
+      // 12/15 18:02 會長：手機在播完那一格（吸附點）要多滑兩下才離開 → 手機（觸控）不吸附，跟著手指自由捲；電腦照舊吸附
+      if (!coarse && !matchMedia('(max-width:899px)').matches) document.documentElement.classList.add('snap-intro');
       const read = () => {
         const span = host.offsetHeight - innerHeight * (1 + HOLD);
         // 12/14：頁面有 scroll-padding-top（給錨點留標題列的空間），吸附會停早那麼多 → 吸附點往下補同樣的距離，才會剛好停在最後一格

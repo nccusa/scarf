@@ -104,8 +104,8 @@
   // ---------- 下單 ----------
   O.onChange((x) => {
     $('#mb-amt').textContent = GS.money(x.total);
-    $('#mb-note').textContent = x.nMem ? `預估・${GS.pn('member')} ${x.nMem} 條${x.qty - x.nMem ? `・${GS.pn('general')} ${x.qty - x.nMem} 條` : ''}` : `預估・${x.qty} 條`;
-    $('#mb-detail').innerHTML = `<ul>${x.lines.map(([a, b]) => `<li><span>${e(a)}</span><span class="num">${e(b)}</span></li>`).join('')}<li class="tot"><span>預估合計</span><span class="num">${GS.money(x.total)}</span></li></ul>${x.note ? `<p>${e(x.note)}</p>` : ''}`;
+    $('#mb-note').textContent = x.nMem ? `${GS.pn('member')} ${x.nMem} 條${x.qty - x.nMem ? `・${GS.pn('general')} ${x.qty - x.nMem} 條` : ''}` : `訂單金額・${x.qty} 條`;   // 12/16 范魁：「預估金額」統一叫「訂單金額」
+    $('#mb-detail').innerHTML = `<ul>${x.lines.map(([a, b]) => `<li><span>${e(a)}</span><span class="num">${e(b)}</span></li>`).join('')}<li class="tot"><span>訂單金額</span><span class="num">${GS.money(x.total)}</span></li></ul>${x.note ? `<p>${e(x.note)}</p>` : ''}`;
   });
   O.init().then((cat) => {
     // 12/9：資料載好才顯示截止時間（之前先出現「—」或寫死的日期）
@@ -134,7 +134,7 @@
     const hn = GS.tx('heroMemberNote', cat); $('#mp-n').textContent = hn ? `（${hn}）` : '';
     $('#m-ship').innerHTML = '+' + GS.money(cat.shipping_fee) + '<small>每筆</small>';
     GS.Info.faq($('#faq'), cat); GS.Info.timeline($('#timeline'), cat); GS.Info.terms($('#terms'), cat);
-    GS.progress($('#m-prog'), cat); GS.progress($('#h-prog'), cat); fit();
+    GS.progress($('#m-prog'), cat, { note: false }); GS.progress($('#h-prog'), cat, { note: false }); fit();   // 12/16：第一屏上面已經寫「滿 300 條」，進度條下面不再重複（達標後照樣寫「滿 300 條了，確定製作」）
     // 試作頁：網址加 ?preview=countdown 先看開賣前的樣子（70 秒後開賣；倒數到 0 會改讀真正的開賣狀態）
     if (GS.api.isTest && /[?&]preview=countdown\b/.test(location.search)) Object.assign(cat, { is_open: false, not_yet: true, sales: 'not_yet', preorder_open_at: new Date(Date.now() + 70e3).toISOString() });
     const goBtn = $('#go'), goLab = goBtn.textContent;

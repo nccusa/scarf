@@ -68,3 +68,8 @@
 .promo-in{text-transform:uppercase;letter-spacing:.06em;font-family:var(--grot)}
 .promo-done{margin:-6px 0 10px;color:var(--navy)}
 #pm .check{margin:6px 0 12px}
+
+
+/* 12/16 范魁：待付款的末 5 碼說明、已付款的領取說明分段 */
+.last5-note p+p,.pick-note p+p{margin-top:6px}
+.pick-note{max-width:28em}

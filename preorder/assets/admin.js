@@ -785,7 +785,7 @@ ${rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>訂單<
     const prov = s.provisional || [];
     const stg = (k, label, on) => `<div class="stg"><span><b>${label}</b><span class="sub">${on ? '已標記：' + GS.dt(on) : '還沒標記'}</span></span><button type="button" class="btn-s${on ? ' quiet' : ''}" data-stage="${k}" data-on="${on ? '0' : '1'}">${on ? '撤回' : '標記'}</button></div>`;
     m.innerHTML = page('開賣設定', '改完按最下面的「儲存」，要寫原因。價格和運費只影響之後的新訂單。') + `
-<div class="cardx"><h3>訂單進度（同學訂單頁的進度條）</h3><p class="sub">同學看到的是「確認訂單 → 已付款 → 製作中 → 待取貨」。付款是每筆訂單自己的；製作中和到貨是全部一起，在這裡按。標到貨時，會寄到貨通知給已付款的訂單（測試模式只寄測試名單）。</p>
+<div class="cardx"><h3>訂單進度（同學訂單頁的進度條）</h3><p class="sub">同學看到的是「確認訂單 → 已付款 → 製作中 → 待取貨」。付款是每筆訂單自己的；製作中和到貨是全部一起，在這裡按。<b>標製作中時會寄「已達成團門檻、確定製作」通知信，標到貨時會寄到貨通知</b>，都寄給已付款的訂單（測試模式只寄測試名單；寄信開關關著時先排隊，打開才寄）。寄出的信收不回來。</p>
 ${stg('producing', '製作中（已向廠商下單）', s.producing_at)}${stg('arrived', '到貨（開放領取、開始寄送）', s.arrived_at)}</div>
 <div class="cardx"><h3>開賣狀態</h3><p class="sub">「依時間」會照下面的開放和截止時間自動開關。測試模式開著時，開賣時間前只有用「開賣前測試連結」打開的人可以下單。</p>
 <div class="seg" role="radiogroup" aria-label="開賣狀態">${[['auto', '依時間'], ['open', '強制開放'], ['paused', '暫停接單'], ['closed', '強制截止']].map(([k, n]) => `<label><input type="radio" name="ss" value="${k}"${s.sales_state === k ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>
@@ -817,9 +817,9 @@ ${s.test_mode && s.tester_key ? `<p class="small" style="margin-top:10px"><b>開
 <div class="savebar"><span class="msg" id="s-msg"></span><button type="button" class="btn-s" id="s-save">儲存</button></div>`;
     $$('[data-stage]').forEach((b) => b.addEventListener('click', async () => {
       const k = b.dataset.stage, on = b.dataset.on === '1';
-      const title = on ? (k === 'arrived' ? '標成到貨（會寄到貨通知給已付款的訂單，寄出的信收不回來）' : '標成製作中') : (k === 'arrived' ? '撤回到貨' : '撤回製作中');
+      const title = on ? (k === 'arrived' ? '標成到貨（會寄到貨通知給已付款的訂單，寄出的信收不回來）' : '標成製作中（會寄「已達成團門檻、確定製作」通知信給已付款的訂單，寄出的信收不回來）') : (k === 'arrived' ? '撤回到貨' : '撤回製作中');   // 12/16 會長：製作中也要提醒會寄信
       const a = await askReason(title, on ? (k === 'arrived' ? '廠商交貨' : '已向廠商下單') : '標錯了');
-      if (a) await busy(b, async () => { const r = await call('gs_admin_set_stage', { p_stage: k, p_on: on, p_reason: a.reason }); toast(r.mails ? `已標記，排了 ${r.mails} 封到貨通知` : '已標記'); route(); });
+      if (a) await busy(b, async () => { const r = await call('gs_admin_set_stage', { p_stage: k, p_on: on, p_reason: a.reason }); toast(r.mails ? `已標記，排了 ${r.mails} 封${k === 'arrived' ? '到貨通知' : '確定製作通知'}` : '已標記'); route(); });
     }));
     $('#mh-file').addEventListener('change', async (ev) => {
       const f = ev.target.files[0]; if (!f) return;
@@ -1108,7 +1108,7 @@ ${r.staff.map((x) => { const c = byId[x.user_id] || {}; return `<tr><td>${e(x.di
   // ---------- 寄信 ----------
   async function vMail(m) {
     const r = await call('gs_admin_mail_status');
-    const K = { order_created: '訂單成立', paid: '收到款項', reported: '收到轉帳回報', cancel_warning: '還沒收到款項', cancelled: '訂單取消', test: '測試信' };
+    const K = { order_created: '訂單成立', paid: '收到款項', reported: '收到轉帳回報', cancel_warning: '還沒收到款項', cancelled: '訂單取消', producing: '確定製作', arrived: '到貨通知', test: '測試信' };
     const S = { pending: '排隊中', sending: '寄送中', sent: '已寄出', skipped: '略過', failed: '失敗' };
     const lr = r.last_run;
     const retry = (r.recent || []).some((x) => ['failed', 'skipped'].includes(x.status));

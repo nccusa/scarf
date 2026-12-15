@@ -3,12 +3,12 @@
    數字和英文用 Archivo，中文全部用思源黑體（Noto Sans TC）。字型放在網站自己的資料夾，
    只收頁面用得到的字，一次載完才顯示，不會一個字一個字換字型。 */
 
-@font-face{font-family:"GS Sans";src:url(fonts/sans-400.woff2?v=51) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"GS Sans";src:url(fonts/sans-700.woff2?v=51) format("woff2");font-weight:700;font-display:swap}
-@font-face{font-family:"GS Sans";src:url(fonts/sans-900.woff2?v=51) format("woff2");font-weight:900;font-display:swap}
-@font-face{font-family:"GS Grot";src:url(fonts/grot-400.woff2?v=51) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"GS Grot";src:url(fonts/grot-600.woff2?v=51) format("woff2");font-weight:600;font-display:swap}
-@font-face{font-family:"GS Grot";src:url(fonts/grot-800.woff2?v=51) format("woff2");font-weight:800;font-display:swap}
+@font-face{font-family:"GS Sans";src:url(fonts/sans-400.woff2?v=55) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"GS Sans";src:url(fonts/sans-700.woff2?v=55) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"GS Sans";src:url(fonts/sans-900.woff2?v=55) format("woff2");font-weight:900;font-display:swap}
+@font-face{font-family:"GS Grot";src:url(fonts/grot-400.woff2?v=55) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"GS Grot";src:url(fonts/grot-600.woff2?v=55) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"GS Grot";src:url(fonts/grot-800.woff2?v=55) format("woff2");font-weight:800;font-display:swap}
 
 :root{
   --bg:#FFFFFF; --paper:#F3F4F6; --ink:#0B0B0C; --ink-2:#3A3A3E; --muted:#62646A;
@@ -157,9 +157,17 @@ h1,h2,h3,p{margin:0}
 
 /* 時程 */
 .tl{list-style:none;margin:0;padding:0;display:grid;gap:0}
-.tl li{display:grid;grid-template-columns:112px minmax(0,1fr);gap:16px;padding:12px 0;border-top:1px solid var(--hair)}
+.tl li{display:grid;grid-template-columns:138px minmax(0,1fr);gap:14px;padding:12px 0;border-top:1px solid var(--hair)}   /* 12/16：日期欄要放得下「12/24（四）23:59」 */
 .tl li:first-child{border-top:0}
-.tl .w{font:600 15px var(--grot);white-space:nowrap}
+.tl .w{font:600 15px var(--grot)}
+.tl .w .nw{white-space:nowrap}
+/* 12/16 常見問題：一類一個下拉（預購頁、訂單頁），裡面的題目縮排、字小一點 */
+.faq-cat>.body{max-width:none;padding:0 0 16px 16px;border-left:2px solid var(--hair);margin-left:2px}
+.faq-cat .acc>summary{padding:14px 0;min-height:52px}
+.faq-cat .acc>summary .q{font-size:15.5px;font-weight:600}
+.faq-cat .acc:first-child{border-top:0}
+.faq-cat .acc:last-child{border-bottom:0}
+.acc>.body s{color:var(--muted)}
 
 /* 規格表 */
 .spec{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0;margin:0;font-size:15px}

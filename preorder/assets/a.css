@@ -258,3 +258,6 @@ html{scroll-padding-bottom:96px}
 .cf .checks{border-bottom:1px solid var(--hair)}
 .cf .check{font-size:14.5px;line-height:1.7;padding:13px 0}
 @media (max-width:420px){.cf-row{grid-template-columns:4.4em minmax(0,1fr);gap:10px}.cf-amt{font-size:27px}}
+
+/* 12/16 范魁：7-11「收件人就是訂購人」下面的說明 */
+.check .ck-sub{display:block;font-size:13.5px;line-height:1.65;color:var(--muted);margin-top:2px}

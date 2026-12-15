@@ -125,7 +125,7 @@
     if (v !== '0' && !/^09/.test(v)) return { block: true, now: true, msg: '手機是 09 開頭的 10 碼數字，例如 0912345678' };
     if (v.length < 10) return { block: true, short: true, msg: `手機是 10 碼，這裡是 ${v.length} 碼，少了 ${10 - v.length} 碼` };
     if (v.length > 10) return { block: true, now: true, msg: `手機是 10 碼，這裡是 ${v.length} 碼，多了 ${v.length - 10} 碼` };
-    if (/^09(\d)\1{7}$/.test(v) || FAKE_PHONE.includes(v)) return { warn: true, msg: '這看起來像範例號碼。請填你自己的手機，領取或寄送有狀況時會打這支' };
+    if (/^09(\d)\1{7}$/.test(v) || FAKE_PHONE.includes(v)) return { warn: true, msg: '這看起來像範例號碼。請填你自己的手機，供商品領取及寄送相關事宜聯繫使用。' };
     return { ok: true, v };
   };
   // 固定位數的數字（帳號後五碼、7-11 店號）
@@ -537,7 +537,7 @@ ${mem ? `<li>${e(GS.pn('member'))} ${GS.money(cat ? cat.price_member : 340)}：�
 <section class="terms-sec" id="t-return"><h3>取消和退貨</h3>
 <ul>
 <li>預購截止${close ? `（${close}）` : ''}前可以取消、申請退款，退款依實際支付的金額退還${pd.refundFeeNote ? `（${e(pd.refundFeeNote)}）` : ''}。截止、向廠商下單後就不能取消。</li>
-<li>收到後 7 天內可以退貨，不用說明理由，請保持完整、沒有弄髒；寄回的運費由學生會付，收到退貨後 15 天內退款。</li>
+<li>如有退貨需求，請聯繫學生會，我們將依相關法令辦理。</li>
 <li>有瑕疵或和說明不符，請盡快告訴我們，換新或退款。</li>
 <li>頁面上的圖是示意圖，顏色和光澤以實物為準。</li>
 <li>有問題請私訊 IG ${e(s.instagram)} 或寄信到 <a href="mailto:${e(s.email)}">${e(s.email)}</a>。</li>
@@ -548,7 +548,7 @@ ${mem ? `<li>${e(GS.pn('member'))} ${GS.money(cat ? cat.price_member : 340)}：�
   const TSUM = {
     't-price': '轉帳或到辦公室付現金，期限內沒付款會取消',
     't-group': '滿 300 條才製作，沒滿全額退款',
-    't-return': '截止前可以取消；收到後 7 天內可以退貨',
+    't-return': '截止前可以取消；退貨依相關法令辦理',
   };
   GS.termsList = (cat) => {
     const box = document.createElement('div');
@@ -574,10 +574,10 @@ ${mem ? `<li>${e(GS.pn('member'))} ${GS.money(cat ? cat.price_member : 340)}：�
 <ul>
 <li>蒐集者：${e(s.name)}（這次預購的賣方）。</li>
 <li>用途：處理這次預購的訂單、會費優惠價確認、對帳、領取（可以掃學生證找訂單）和寄送、退款，以及這筆訂單的通知。</li>
-<li>資料：姓名、手機、Email、轉帳帳戶的帳號後五碼；選填的訂購人學號、繳會費同學學號和姓名（只存無法還原的雜湊值）；寄送時的收件人和門市；你是從哪個連結點進來的（例如 IG 或 LINE 的貼文，只用來統計宣傳效果）。</li>
+<li>資料：姓名、手機、Email、轉帳帳戶的帳號後五碼；在校生的訂購人學號；繳會費同學的學號和姓名（只存無法還原的雜湊值）；寄送時的收件人和門市；你是從哪個連結點進來的（例如 IG 或 LINE 的貼文，只用來統計宣傳效果）。</li>
 <li>保存：全部交貨和退款處理完${days ? ` ${e(days)} 天後` : '後'}刪除。資料放在 Supabase、Gmail 和 Cloudflare 的雲端服務（主機可能在臺灣以外），只有負責的幹部看得到；寄送資料會給 7-11 寄件，不會給廠商或其他人。</li>
 <li>你的權利：可以私訊 IG ${e(s.instagram)} 或寄信到 ${e(s.email)}，查詢或請求閱覽、請求製給複本、請求補充或更正、請求停止蒐集處理或利用、請求刪除你的資料（個人資料保護法第 3 條）。</li>
-<li>不提供的影響：必填的資料不填就沒辦法下單；選填的不填不影響下單。</li>
+<li>不提供的影響：必填的資料（在校生包含訂購人學號）不填就沒辦法下單；繳會費同學的學號和姓名不填，就不能用會費優惠價。</li>
 </ul>${C.content && C.content.ga4_id ? '<p>網站用 Google Analytics 統計瀏覽人數和大家從哪個連結點進來（會在瀏覽器存 Cookie），不會送出你的姓名、手機、Email 或訂單編號。不想被統計的話，按預購頁頁尾的「Cookie 設定」選「全部拒絕」。</p>' : ''}${C.content && C.content.privacy_extra ? GS.nl2p(C.content.privacy_extra) : ''}`;
   };
 
