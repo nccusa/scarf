@@ -196,7 +196,7 @@
       // 12/9 12:30 會長說硬擋「怪怪的」→ 拿掉程式硬拉回，改成瀏覽器內建的吸附（scroll-snap proximity）：
       // 捲動快停下來時，如果停在最後一格附近，瀏覽器會自然滑到最後一格；手感和一般捲動一樣，不會跟手指搶
       // 12/14 18:16 會長：捲動距離縮短（手機整段 3 個畫面、電腦 4 個畫面），播完停的距離也跟著縮（a.css 的 .hero.playing 要一起改）
-      const HOLD = matchMedia('(max-width:899px)').matches ? 0.35 : 0.4;
+      const HOLD = matchMedia('(max-width:899px)').matches ? 0.25 : 0.4;   // 12/15 14:54：手機 0.35 → 0.25（a.css 手機 300vh → 220vh）
       const snap = document.createElement('div'); snap.className = 'snap-end'; snap.setAttribute('aria-hidden', 'true'); host.appendChild(snap);
       // 12/14 18:16 會長：畫面底部 2px 細進度線，讓人知道是在播、不是卡住；播完淡掉
       const bar = document.createElement('div'); bar.className = 'intro-bar'; bar.setAttribute('aria-hidden', 'true');

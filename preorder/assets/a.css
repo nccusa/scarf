@@ -5,7 +5,7 @@
 /* ---------- 海報 ---------- */
 .hero{position:relative;height:calc(100vh - var(--tp,0px));height:calc(100svh - var(--tp,0px));background:var(--white)}
 .hero.playing{height:400vh}  /* 12/8 21:07 會長：轉慢一點 → 480vh；12/9 換成 214 格 → 720vh；12/9 03:50 播完多停一段 → 790vh；12/14 18:16 會長：縮到 4 個畫面左右（動畫 260vh＋播完停 40vh，intro.js 的 HOLD 0.4） */
-@media (max-width:899px){.hero.playing{height:300vh}}  /* 12/14 18:16 會長：手機整段 3 個畫面（動畫 165vh＋播完停 35vh，HOLD 0.35）；之前 445vh */
+@media (max-width:899px){.hero.playing{height:220vh}}  /* 12/15 14:54 會長：手機滑好幾下才到底 → 整段 2.2 個畫面（動畫 95vh＋播完停 25vh，HOLD 0.25）；12/14 是 300vh（165＋35）、之前 445vh */
 .intro-bar{position:absolute;left:0;bottom:0;z-index:3;width:100%;height:2px;background:var(--navy);transform:scaleX(0);transform-origin:0 50%;transition:opacity .4s;pointer-events:none}  /* 12/14：開場進度線 */
 .intro-bar.off{opacity:0}
 /* 12/9 12:30：播完的那一格用瀏覽器內建的吸附（快停下來時自然滑到最後一格），取代硬擋；.snap-end 的位置由 intro.js 算 */
