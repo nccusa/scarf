@@ -79,7 +79,7 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
       : end ? (ship ? `已經寄出${o.shipment && o.shipment.tracking_code ? `，寄件編號 ${e(o.shipment.tracking_code)}` : ''}。` : '已經領取，謝謝你的支持！')
       : o.arrived_at ? (ship ? '領巾到貨了，寄送的訂單依序寄出中。' : `領巾到貨了！${GS.Info ? e(GS.Info.pickupText(cat)) + '，' : ''}帶下面的領取碼到學生會辦公室領取。`)
       : o.producing_at ? '學生會已經向廠商下單，領巾製作中，到貨會寄信通知你。'
-      : `已收到款項。預購截止（${e(close)}）時滿 ${cat ? cat.threshold : 300} 條，就向廠商下單製作。`;
+      : `${o.is_gift ? '這是學生會贈送的領巾，不用付款。' : '已收到款項。'}預購截止（${e(close)}）時滿 ${cat ? cat.threshold : 300} 條，就向廠商下單製作。`;
     return `<div class="track-wrap"><ol class="track" aria-label="訂單進度" style="--f:${(cur / 3).toFixed(3)}">${st.map((x) => `<li class="${x.done ? 'done' : x.now ? 'now' : ''}"${x.now ? ' aria-current="step"' : ''}><span class="dot">${x.done ? CHECK : ''}</span><span class="n">${x.n}</span><span class="at">${x.done && x.at ? t(x.at) : x.sub || ''}</span></li>`).join('')}</ol>
 <p class="track-msg">${msg}</p></div>`;
   }
@@ -104,8 +104,8 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
       if (w) gx.why.push(`第 ${it.seq} 條：${w}`);
     });
     groups.sort((a, b) => (a.mem === b.mem ? 0 : a.mem ? -1 : 1));
-    const rows = groups.map((gx) => `<li><span>${e(GS.pn(gx.mem ? 'member' : 'general'))} ${GS.money(gx.price)} × ${gx.n}${gx.why.map((w) => `<span class="why">${e(w)}</span>`).join('')}</span><span class="num">${GS.money(gx.price * gx.n)}</span></li>`);
-    if (o.promo) rows.push(`<li><span>早鳥優惠代碼</span><span>${o.promo.code ? '已套用' : '未使用'}</span></li>`);
+    const rows = groups.map((gx) => `<li><span>${o.is_gift ? '學生會贈送' : `${e(GS.pn(gx.mem ? 'member' : 'general'))} ${GS.money(gx.price)}`} × ${gx.n}${gx.why.map((w) => `<span class="why">${e(w)}</span>`).join('')}</span><span class="num">${GS.money(gx.price * gx.n)}</span></li>`);
+    if (o.promo && !o.is_gift) rows.push(`<li><span>早鳥優惠代碼</span><span>${o.promo.code ? '已套用' : '未使用'}</span></li>`);
     rows.push(o.delivery === 'ship' ? `<li><span>運費</span><span class="num">${GS.money(o.shipping_fee || 0)}</span></li>` : '<li><span>運費</span><span>免運費</span></li>');
     return rows.join('');
   }
@@ -114,7 +114,7 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
     const pd = GS.Info ? GS.Info.pickupDate(cat) : { d: '', prov: false };
     const ct = C.content || {};
     const when = ct.pickup_when ? `${e(ct.pickup_when)}開放領取` : `預計自 ${e(pd.d)}起開放領取${pd.prov ? '（暫定）' : ''}`;
-    return `<p>${when}，屆時請至學生會辦公室出示領取碼${o.has_sid ? '或學生證' : ''}。</p><p>你也可以先將領取碼截圖保存，方便日後領取。</p><p>詳細領取時間及地點將於到貨通知中說明。</p>`;
+    return `<p>${when}，屆時請至學生會辦公室出示領取碼${o.has_sid ? '或學生證' : ''}。</p><p>你也可以先將領取碼截圖保存，方便日後領取。</p><p>${o.arrived_at ? '詳細領取時間及地點請見到貨通知信。' : '詳細領取時間及地點將於到貨通知中說明。'}</p>`;
   }
   // 付款後只能改寄送門市、收件人：寫到哪一天
   function chgUntil() {
@@ -132,7 +132,7 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
   <p class="lbl">訂單編號</p>
   <h1 class="ono num">${e(o.order_no)}</h1>
   <p class="st"><span class="pill ${e(o.status)}">${e(o.status_label)}</span>${o.is_test ? ' <span class="muted small">測試訂單</span>' : ''}</p>
-  ${['cancelled', 'refunded'].includes(o.status) ? `<p class="muted">${o.status === 'cancelled' ? `已在 ${GS.dt(o.cancelled_at)} 取消：${e(o.cancel_reason || '')}` : '已退款'}</p>` :
+  ${['cancelled', 'refunded'].includes(o.status) ? `<p class="muted">${o.status === 'cancelled' ? `已在 ${GS.dt(o.cancelled_at)} 取消：${e(o.cancel_reason || '')}` : '這筆訂單已退款。對退款有疑問，請私訊學生會 Instagram 或來信，並附上訂單編號。'}</p>` :
   track(o)}
 </section>`;
 
@@ -245,7 +245,7 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
   <ul class="items">
     ${itemLines(o)}
     <li class="tot"><strong>合計</strong><strong class="num">${GS.money(o.total)}</strong></li>
-    ${o.paid_amount ? `<li><span>已付款</span><span class="num">${GS.money(o.paid_amount)}</span></li>` : ''}
+    ${o.paid_amount ? `<li><span>${o.status === 'refunded' ? '已付款（已退款）' : '已付款'}</span><span class="num">${GS.money(o.paid_amount)}</span></li>` : ''}
   </ul>
   <dl class="sum" style="margin-top:18px">
     <dt>訂購人</dt><dd>${e(o.buyer_name)}、${e(o.phone)}</dd>

@@ -332,7 +332,7 @@ ${st.cashDay ? `<span class="lab-q" id="cash-q2" style="margin-top:14px">${e(st.
       el.innerHTML = `${one}<fieldset class="tiles"${one ? ' hidden' : ''}><legend class="vh">付款方式</legend>
 ${g('transfer_enabled', true) === false ? '' : `<label class="tile"><input type="radio" name="pay" value="transfer"${st.pay === 'transfer' ? ' checked' : ''}><span class="t">轉帳</span><span class="p"></span><span class="d">請於送出訂單後 ${holdH} 小時內轉入學生會指定的郵局帳戶。</span></label>`}
 ${g('cash_enabled', true) === false ? '' : `<label class="tile"><input type="radio" name="pay" value="cash"${st.pay === 'cash' ? ' checked' : ''}><span class="t">到辦公室付現金</span><span class="p"></span><span class="d">${e(cash)}</span></label>`}</fieldset>
-<div class="field last5"${st.pay === 'transfer' ? '' : ' hidden'} style="margin-top:16px"><label for="b-last5">轉帳帳戶的帳號後五碼</label><input class="input" id="b-last5" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="5 個數字"><div class="hint last5-h"><p>請填寫預計用於轉帳的存款帳號末 5 碼（非金融卡卡號），若末 5 碼以 0 開頭，也須完整填寫。學生會將依據帳號末 5 碼及轉帳金額進行對帳。</p><ul><li>可使用銀行、郵局或 LINE Bank 帳戶轉帳，不接受街口支付、LINE Pay 等電子支付方式。</li><li>若使用郵局帳戶，請填寫 14 碼存簿帳號的末 5 碼。</li><li>每筆訂單請分別轉帳，勿將多筆訂單的款項合併轉帳。</li><li>若後續更換轉帳帳戶，可至「我的訂單」修改帳號末 5 碼。</li></ul></div></div>
+<div class="field last5"${st.pay === 'transfer' ? '' : ' hidden'} style="margin-top:16px"><label for="b-last5">轉帳帳號末 5 碼</label><input class="input" id="b-last5" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="5 個數字"><div class="hint last5-h"><p>請填寫預計用於轉帳的存款帳號末 5 碼（非金融卡卡號），若末 5 碼以 0 開頭，也須完整填寫。學生會將依據帳號末 5 碼及轉帳金額進行對帳。</p><ul><li>可使用銀行、郵局或 LINE Bank 帳戶轉帳，不接受街口支付、LINE Pay 等電子支付方式。</li><li>若使用郵局帳戶，請填寫 14 碼存簿帳號的末 5 碼。</li><li>每筆訂單請分別轉帳，勿將多筆訂單的款項合併轉帳。</li><li>若後續更換轉帳帳戶，可至「我的訂單」修改帳號末 5 碼。</li></ul></div></div>
 ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} style="margin-top:16px">${pick}
 <span class="hint">送出後還可以在訂單頁改時段。</span></div>` : ''}`;
       el.querySelectorAll('input[name=pay]').forEach((r) => r.addEventListener('change', () => {
@@ -347,7 +347,7 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
         const f = $('input[name=cash-slot]'); if (f) f.focus();
       }));
       bindFields(el);
-      GS.live(el.querySelector('#b-last5'), GS.digitsCheck(5, '帳號後五碼'), { format: (v) => v.normalize('NFKC').replace(/\s+/g, ''), onChange: set('b-last5') });
+      GS.live(el.querySelector('#b-last5'), GS.digitsCheck(5, '帳號末 5 碼'), { format: (v) => v.normalize('NFKC').replace(/\s+/g, ''), onChange: set('b-last5') });
     },
     total(el) {
       const x = estimate();
@@ -471,7 +471,7 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
       // 打錯的說明（和「改成…」「沒錯，就是這個」按鈕）顯示在欄位下方
       lb('b-email', '請填 Email');
     }
-    if (want('pay') && st.pay === 'transfer') lb('b-last5', '請填轉帳帳戶的帳號後五碼');
+    if (want('pay') && st.pay === 'transfer') lb('b-last5', '請填轉帳帳號末 5 碼');
     if (want('pay') && st.pay === 'cash' && cat && cat.cash_sessions && cat.cash_sessions.length) {
       const r = $('input[name=cash-slot]') || $('input[name=cash-day]');
       if (r) { const m = cashSlot() ? null : r.name === 'cash-day' ? '請先選哪一天來付現金，再選時段' : '請選一個你會來付現金的時段'; err(r, m); if (m && !first) first = r; }

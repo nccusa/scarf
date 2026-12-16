@@ -306,7 +306,7 @@ ${ov.test_mode && can('admin') && ov.test_orders ? `<div class="cardx"><h3>試�
     toast(`匯出 ${rows.length} 列（一條領巾一列）`);
   }
   async function giftOrder() {
-    const a = await askReason('新增贈送訂單（0 元，直接是已付款）', 'IG 抽獎得獎', `<div class="grid2" style="margin-top:10px">
+    const a = await askReason('新增贈送訂單（0 元，直接是已付款；會寄贈送通知到填的 Email）', 'IG 抽獎得獎', `<div class="grid2" style="margin-top:10px">
 <label class="f"><span class="lab">姓名</span><input class="input" data-x="name" maxlength="30"></label><label class="f"><span class="lab">手機</span><input class="input" data-x="phone" inputmode="numeric" maxlength="12"></label>
 <label class="f"><span class="lab">Email</span><input class="input" data-x="email" type="email"></label><label class="f"><span class="lab">條數</span><input class="input" data-x="qty" type="number" min="1" max="5" value="1"></label></div>`);
     if (!a) return;
@@ -369,7 +369,8 @@ ${(d.reports || []).length ? `<p class="small muted" style="margin-top:8px">同�
     const nx = $('#o-next');
     if (nx) nx.addEventListener('change', async () => {
       const s = nx.value; nx.value = ''; if (!s) return;
-      const a = await askReason(`改成「${STATUS[s]}」`, s === 'cancelled' ? '同學要求取消' : '');
+      // v15：改成已寄出會寄寄出通知（信裡帶貨運單號），先提醒
+      const a = await askReason(s === 'shipped' ? `改成「已寄出」（會寄寄出通知給同學，信裡帶貨運單號${(d.shipment && d.shipment.tracking_code) || ($('#s-tc') && $('#s-tc').value) ? '' : '；貨運單號還沒填，請先填好並儲存寄送資料'}）` : `改成「${STATUS[s]}」`, s === 'cancelled' ? '同學要求取消' : '');
       if (a) await busy(null, async () => { await call('gs_admin_set_status', { p_order_no: no, p_status: s, p_reason: a.reason }); refresh(await call('gs_admin_order_detail', { p_order_no: no })); toast('已改成' + STATUS[s]); });
     });
     on('o-edit', async (b) => {
@@ -389,7 +390,7 @@ ${(d.reports || []).length ? `<p class="small muted" style="margin-top:8px">同�
   function histText(h) {
     const A2 = { create: '建立訂單', status: '改狀態', update: '修改', admin_edit: '後台修改資料', member_manual: '人工改會費優惠價', update_shipment: '同學更新寄送資料' };
     let t = A2[h.action] || h.action;
-    if (h.new && h.new.status) t += `：${STATUS[(h.old || {}).status] || ''} → ${STATUS[h.new.status] || h.new.status}`;
+    if (h.new && h.new.status) t += (h.old || {}).status ? `：${STATUS[h.old.status] || h.old.status} → ${STATUS[h.new.status] || h.new.status}` : `（${STATUS[h.new.status] || h.new.status}）`;   // 12/16：建立訂單沒有舊狀態，不寫「： → 待付款」
     else if (h.new && h.new.paid_amount != null) t += `：已收 ${h.new.paid_amount}`;
     return t;
   }
@@ -1108,7 +1109,7 @@ ${r.staff.map((x) => { const c = byId[x.user_id] || {}; return `<tr><td>${e(x.di
   // ---------- 寄信 ----------
   async function vMail(m) {
     const r = await call('gs_admin_mail_status');
-    const K = { order_created: '訂單成立', paid: '收到款項', reported: '收到轉帳回報', cancel_warning: '還沒收到款項', cancelled: '訂單取消', producing: '確定製作', arrived: '到貨通知', test: '測試信' };
+    const K = { order_created: '訂單成立', paid: '收到款項', reported: '收到轉帳回報', cancel_warning: '還沒收到款項', cancelled: '訂單取消', producing: '確定製作', arrived: '到貨通知', shipped: '寄出通知', gift: '贈送通知', test: '測試信' };
     const S = { pending: '排隊中', sending: '寄送中', sent: '已寄出', skipped: '略過', failed: '失敗' };
     const lr = r.last_run;
     const retry = (r.recent || []).some((x) => ['failed', 'skipped'].includes(x.status));
