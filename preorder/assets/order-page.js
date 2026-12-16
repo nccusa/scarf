@@ -67,14 +67,15 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
     const st = [
       { n: '確認訂單', at: o.created_at, done: true },
       { n: '已付款', at: o.paid_at, done: paid, sub: paid ? '' : o.status === 'reported' ? '核對中' : '待付款' },
-      { n: '製作中', at: o.producing_at, done: paid && !!o.arrived_at, now: paid && !!o.producing_at && !o.arrived_at },
+      { n: '製作中', at: o.producing_at, done: paid && (!!o.arrived_at || end), now: paid && !!o.producing_at && !o.arrived_at && !end },   // 12/16 Antigravity：已領取／已寄出時第 3 格一定打勾
       { n: end ? (ship ? '已寄出' : '已領取') : (ship ? '待寄出' : '待取貨'), at: end ? (ship ? o.shipped_at : o.picked_up_at) : o.arrived_at, done: end, now: paid && !!o.arrived_at && !end },
     ];
     if (!paid) st[1].now = true;
     let cur = 0; st.forEach((x, i) => { if (x.done || x.now) cur = i; });
     const close = cat && cat.preorder_close_at ? GS.dt(cat.preorder_close_at) : '預購截止';
     const msg = !paid ? (o.status === 'reported' ? `已收到你的轉帳回報，我們會在 ${cat ? cat.confirm_workdays : 3} 個工作天內確認。`
-        : o.payment_method === 'cash' ? '請在你選的時段到學生會辦公室付現金，付款後這裡會更新。' : `請於 ${GS.dt(o.payment_deadline)} 前完成轉帳，學生會確認款項後，將更新訂單狀態。`)
+        : o.payment_method === 'cash' ? '請在你選的時段到學生會辦公室付現金，付款後這裡會更新。'
+        : o.payment_deadline ? `請於 ${GS.dt(o.payment_deadline)} 前完成轉帳，學生會確認款項後，將更新訂單狀態。` : '學生會確認款項後，將更新訂單狀態。')
       : end ? (ship ? `已經寄出${o.shipment && o.shipment.tracking_code ? `，寄件編號 ${e(o.shipment.tracking_code)}` : ''}。` : '已經領取，謝謝你的支持！')
       : o.arrived_at ? (ship ? '領巾到貨了，寄送的訂單依序寄出中。' : `領巾到貨了！${GS.Info ? e(GS.Info.pickupText(cat)) + '，' : ''}帶下面的領取碼到學生會辦公室領取。`)
       : o.producing_at ? '學生會已經向廠商下單，領巾製作中，到貨會寄信通知你。'
@@ -136,7 +137,7 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
 </section>`;
 
     // 付款（轉帳）
-    if (pending && o.payment_method === 'transfer' && o.pay) {
+    if (pending && o.payment_method === 'transfer' && o.pay && o.pay.amount > 0) {   // 12/16：$0 的單不用轉帳
       const pay = o.pay, memo = o.memo_code;
       const qr = GS.twqr(pay, memo);
       html += `
@@ -144,7 +145,7 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
   <h2 class="h3" id="h-pay">付款：轉帳</h2>
   <p class="amount num">${GS.money(pay.amount)}</p>
   ${promoNote(o)}
-  <p>請在 <strong>${GS.dt(o.payment_deadline)}</strong> 前轉帳，轉帳備註填 <strong class="num">${e(memo)}</strong>（訂單編號後 6 碼）。超過期限沒付款，訂單會自動取消。</p>
+  <p>${o.payment_deadline ? `請在 <strong>${GS.dt(o.payment_deadline)}</strong> 前轉帳，` : ''}轉帳備註填 <strong class="num">${e(memo)}</strong>（訂單編號後 6 碼）。超過期限沒付款，訂單會自動取消。</p>
   ${o.is_test ? (GS.api.isTest ? '<p class="note"><b>測試環境：</b>下面的帳號是假的，請勿轉帳。要看付款後的畫面，按頁面下方的「模擬付款」。</p>'
     : '<p class="note"><b>測試訂單：</b>不用轉帳，正式開賣前會清掉。</p>') : ''}
   <div class="paygrid">
@@ -212,7 +213,7 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
 </section>`;
     }
     // 領取碼
-    if (o.pickup_code) {
+    if (o.pickup_code && o.status === 'paid') {   // 12/16 Antigravity：已領取後不再顯示領取碼和「屆時請出示」
       html += `
 <section class="card" aria-labelledby="h-pick">
   <h2 class="h3" id="h-pick">領取碼</h2>
@@ -223,7 +224,8 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
   </div>
 </section>`;
     } else if (o.status === 'paid' && o.delivery === 'ship') {
-      html += `<section class="card"><h2 class="h3">寄送</h2><p>付款已確認。${e(GS.Info ? GS.Info.shipText(cat) : '貨到後依序寄出')}，寄出時會寄信給你寄件編號。</p></section>`;
+      html += `<section class="card"><h2 class="h3">寄送</h2><p>${o.arrived_at ? '付款已確認。領巾已到貨，學生會正依序包裝寄出，寄出後會寄信通知你寄件編號。'   // 12/16 Antigravity：到貨後不要再寫預計幾號起寄出
+        : `付款已確認。${e(GS.Info ? GS.Info.shipText(cat) : '貨到後依序寄出')}，寄出時會寄信給你寄件編號。`}</p></section>`;
     }
 
     // 用 LINE 查訂單（12/13 會長）：放在付款資訊、領取碼下面；取消、退款的訂單不放
@@ -232,7 +234,7 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
 <section class="card line-card no-print" aria-labelledby="h-line">
   <h2 class="h3" id="h-line">用 LINE 查訂單</h2>
   <p>學生會將透過 Email 及社群公告發布相關通知，你也可以綁定 LINE 帳號，隨時查詢訂單狀態。</p>
-  <p class="small muted">加學生會 LINE 官方帳號，綁定一次，之後點選單「我的訂單」就能看進度和領取碼。</p>
+  <p class="small muted">加學生會 LINE 官方帳號，綁定一次，之後點選單「我的訂單」就能看進度和${o.delivery === 'ship' ? '寄件編號' : '領取碼'}。</p>
   <a class="btn btn-ghost" href="${e(C.lineLiffUrl)}" target="_blank" rel="noopener">用 LINE 綁定這筆訂單</a>
 </section>`;
     }

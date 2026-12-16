@@ -125,7 +125,7 @@
     if (v !== '0' && !/^09/.test(v)) return { block: true, now: true, msg: '手機是 09 開頭的 10 碼數字，例如 0912345678' };
     if (v.length < 10) return { block: true, short: true, msg: `手機是 10 碼，這裡是 ${v.length} 碼，少了 ${10 - v.length} 碼` };
     if (v.length > 10) return { block: true, now: true, msg: `手機是 10 碼，這裡是 ${v.length} 碼，多了 ${v.length - 10} 碼` };
-    if (/^09(\d)\1{7}$/.test(v) || FAKE_PHONE.includes(v)) return { warn: true, msg: '這看起來像範例號碼。請填你自己的手機，供商品領取及寄送相關事宜聯繫使用。' };
+    if (/^09(\d)\1{7}$/.test(v) || FAKE_PHONE.includes(v)) return { warn: true, msg: '這看起來像範例號碼，請填你自己的手機。' };
     return { ok: true, v };
   };
   // 固定位數的數字（帳號後五碼、7-11 店號）
