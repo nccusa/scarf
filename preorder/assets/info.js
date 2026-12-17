@@ -117,7 +117,7 @@
 
 在校生請填寫訂購人學號，供領取商品時查詢訂單使用。
 
-校友及校外人士不需要填寫，只要在第 3 步「聯絡和付款」勾選「我不是在校生（校友、校外）」即可訂購。
+校友及校外人士不需要填寫，只要在第 3 步「聯絡和付款」勾選「我是校友或校外人士（無政大在學學號）」即可訂購。
 
 若欲使用會費優惠價，則須提供符合優惠資格者的學號及姓名，以供系統確認。
 
@@ -308,9 +308,10 @@ Email：[nccusa.info@gmail.com](mailto:nccusa.info@gmail.com)
   }
   // 12/16 04:01 會長：依分類收合（一類一個下拉，裡面再一題一題收合）；訂單頁只放三～七段，編號從「一」重新開始
   const NUM = '一二三四五六七八九十';
-  const faqHtml = (cat, from) => faqSections(cat).slice(from || 0).map((s, i) => {
+  // 12/17：每一類有固定 id（faq-s1～faq-s7，照原本第幾段），「看個人資料與隱私說明」連到 faq-s6
+  const faqHtml = (cat, from) => faqSections(cat).map((s, k) => [s, k]).slice(from || 0).map(([s, k], i) => {
     const title = `${NUM[i] || i + 1}、${s.title.replace(/^[一二三四五六七八九十]+、/, '')}`;
-    return `<details class="acc faq-cat"><summary><span class="q">${e(title)}</span><span class="s">${s.items.length} 個問題</span></summary><div class="body">${s.items.map((it) => acc('', e(it.q), '', mdBlocks(it.a))).join('')}</div></details>`;
+    return `<details class="acc faq-cat" id="faq-s${k + 1}"><summary><span class="q">${e(title)}</span><span class="s">${s.items.length} 個問題</span></summary><div class="body">${s.items.map((it) => acc('', e(it.q), '', mdBlocks(it.a))).join('')}</div></details>`;
   }).join('');
 
   GS.Info = {
@@ -369,7 +370,8 @@ Email：[nccusa.info@gmail.com](mailto:nccusa.info@gmail.com)
     },
     // 「預購須知・某一節」的連結：打開那一節並捲過去
     openTerm(id) {
-      const d = document.getElementById(id);
+      // 12/17：預購須知拿掉了；常見問題被後台改成一題一題（沒有分類）時，連到分類的改捲到整個常見問題
+      const d = document.getElementById(id) || (/^faq-/.test(id) ? document.getElementById('faq-all') || document.getElementById('h-faq') : null);
       if (!d) return false;
       d.open = true;
       const host = d.closest('dialog');

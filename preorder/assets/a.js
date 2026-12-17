@@ -133,7 +133,7 @@
     if (mk) { $('#pp-mkt-v').innerHTML = /^(是|yes|true|1)$/i.test(String(C.texts.marketStrike || '').trim()) ? `<s>${e(mk)}</s>` : e(mk); $('#pp-mkt-n').textContent = GS.tx('marketNote', cat); $('#pp-mkt').hidden = false; } else $('#pp-mkt').hidden = true;
     const hn = GS.tx('heroMemberNote', cat); $('#mp-n').textContent = hn ? `（${hn}）` : '';
     $('#m-ship').innerHTML = '+' + GS.money(cat.shipping_fee) + '<small>每筆</small>';
-    GS.Info.faq($('#faq'), cat); GS.Info.timeline($('#timeline'), cat); GS.Info.terms($('#terms'), cat);
+    GS.Info.faq($('#faq'), cat); GS.Info.timeline($('#timeline'), cat);   // 12/17：預購須知拿掉
     GS.progress($('#m-prog'), cat, { note: false }); GS.progress($('#h-prog'), cat, { note: false }); fit();   // 12/16：第一屏上面已經寫「滿 300 條」，進度條下面不再重複（達標後照樣寫「滿 300 條了，確定製作」）
     // 試作頁：網址加 ?preview=countdown 先看開賣前的樣子（70 秒後開賣；倒數到 0 會改讀真正的開賣狀態）
     if (GS.api.isTest && /[?&]preview=countdown\b/.test(location.search)) Object.assign(cat, { is_open: false, not_yet: true, sales: 'not_yet', preorder_open_at: new Date(Date.now() + 70e3).toISOString() });
@@ -153,7 +153,7 @@
     const fe = $('#form-err'); fe.textContent = '抱歉，現在讀不到預購資料（' + (x.message || '連線問題') + '）。請重新整理；一直不行的話請私訊學生會 IG。'; fe.hidden = false;
     $('#go').disabled = true; $('#h-close').textContent = '讀不到'; $('#h-close-cap').hidden = false;
   });
-  GS.Info.faq($('#faq'), null); GS.Info.timeline($('#timeline'), null); GS.Info.terms($('#terms'), null);
+  GS.Info.faq($('#faq'), null); GS.Info.timeline($('#timeline'), null);
   O.loadTurnstile($('#captcha'));
   // 頁尾「Cookie 設定」：重新選
   $('#foot').addEventListener('click', (ev) => { if (ev.target.closest('[data-ck-open]')) GS.consentBar(true); });

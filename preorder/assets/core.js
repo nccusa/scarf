@@ -240,18 +240,18 @@ ${st.members.length < room ? `<button type="button" class="linkbtn small" data-a
       const pk = ct.pickup_info || `${GS.Info ? GS.Info.pickupText(cat) : ''}，帶領取碼來拿；領取地點會在到貨通知寫清楚。`;   // 12/14：會辦搬遷中，不寫地點
       const sp = ct.ship_info || (GS.Info ? GS.Info.shipText(cat) : '貨到後依序寄出') + '。';
       // 12/13 試匯入：校內的維德門市收不到交貨便（後台「寄送說明」已經寫了就不重複）
-      // 12/13 范魁：寫清楚是哪一家（商7）；12/15 會長改成 2/15 起寄出 → 請填那時方便取件的門市
-      const spNote = (/維德/.test(sp) ? '' : '校內的維德門市（商7）不能收 7-11 寄送。') + (/方便取件/.test(sp) ? '' : '請填寄到時方便取件的門市。');
+      // 12/13 范魁：寫清楚是哪一家；12/17 01:21 會長改成這句
+      const spNote = /維德/.test(sp) ? '' : '校內維德門市（商七）不提供取貨服務，請選擇其他門市。';
       if (st.delivery === 'ship') GS.stores.load();
       el.innerHTML = `<fieldset class="tiles"><legend class="vh">怎麼拿到領巾</legend>
-${g('pickup_enabled', true) === false ? '' : `<label class="tile"><input type="radio" name="delivery" value="pickup"${st.delivery === 'pickup' ? ' checked' : ''}><span class="t">到學生會辦公室領</span><span class="p">免運費</span><span class="d">${e(pk)}</span></label>`}
-${g('ship_enabled', true) === false ? '' : `<label class="tile"><input type="radio" name="delivery" value="ship"${st.delivery === 'ship' ? ' checked' : ''}><span class="t">7-11 店到店寄送</span><span class="p">＋${GS.money(fee)}</span><span class="d">${e(sp)}${spNote ? `<b class="d-warn">${e(spNote)}</b>` : ''}</span></label>`}</fieldset>
+${g('pickup_enabled', true) === false ? '' : `<label class="tile"><input type="radio" name="delivery" value="pickup"${st.delivery === 'pickup' ? ' checked' : ''}><span class="t">學生會辦公室領取</span><span class="p">免運費</span><span class="d">${e(pk)}</span></label>`}
+${g('ship_enabled', true) === false ? '' : `<label class="tile"><input type="radio" name="delivery" value="ship"${st.delivery === 'ship' ? ' checked' : ''}><span class="t">7-ELEVEN 超商取貨</span><span class="p">＋${GS.money(fee)}</span><span class="d">${e(sp)}${spNote ? `<b class="d-warn">${e(spNote)}</b>` : ''}</span></label>`}</fieldset>
 <div class="shipbox"${st.delivery === 'ship' ? '' : ' hidden'}>
 <label class="check r-same" style="margin-top:12px"><input type="checkbox" id="r-same"${st.rSame ? ' checked' : ''}><span>收件人就是訂購人<span class="ck-sub">勾選後，將使用你於第 3 步「聯絡和付款」中填寫的姓名及手機號碼作為收件資料。取貨時須出示證件，請務必填寫與證件相符的姓名。</span></span></label>
 <div class="row2 r-who"${st.rSame ? ' hidden' : ''} style="margin-top:8px"><div class="field"><label for="r-name">收件人姓名</label><input class="input" id="r-name" autocomplete="shipping name" maxlength="30"><span class="hint">要和證件上的一樣，取件時要給店員看證件</span></div>
-<div class="field"><label for="r-phone">收件人手機</label><input class="input" id="r-phone" type="tel" inputmode="tel" autocomplete="shipping tel" maxlength="16" placeholder="0912345678"></div></div>
+<div class="field"><label for="r-phone">收件人手機</label><input class="input" id="r-phone" type="tel" inputmode="tel" autocomplete="shipping tel" maxlength="16"></div></div>
 <div class="field r-storef"><label for="r-store">7-ELEVEN 門市店號</label><input class="input" id="r-store" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 個數字"><div class="store-info" id="r-store-info" hidden aria-live="polite"></div><span class="hint">輸入 6 碼門市店號後，系統將自動顯示門市名稱及地址，請確認是否為你欲取貨的門市。若不清楚門市店號，可透過「<a href="${e(C.storeLookupUrl)}" target="_blank" rel="noopener">門市查詢</a>」查找。</span></div>
-<div class="field" hidden><label for="r-store-name">門市名稱</label><input class="input" id="r-store-name" maxlength="40" autocomplete="off" placeholder="例如 指南門市"><span class="hint">門市資料暫時抓不到，請照門市查詢上的名稱填（不用加「7-11」）。</span></div></div>`;
+<div class="field" hidden><label for="r-store-name">門市名稱</label><input class="input" id="r-store-name" maxlength="40" autocomplete="off" placeholder="指南門市"><span class="hint">門市資料暫時抓不到，請照門市查詢上的名稱填（不用加「7-11」）。</span></div></div>`;
       const rs = el.querySelector('#r-same');
       GS.livePhone(el.querySelector('#r-phone'), set('r-phone'));
       if (rs) rs.addEventListener('change', () => { st.rSame = rs.checked; el.querySelector('.r-who').hidden = st.rSame; const nh = $('#b-name-id'); if (nh) nh.hidden = !(st.delivery === 'ship' && st.rSame); if (!st.rSame) { const n = $('#r-name'); if (n) n.focus(); } save(); changed(false); });
@@ -263,11 +263,11 @@ ${g('ship_enabled', true) === false ? '' : `<label class="tile"><input type="rad
     },
     contact(el) {
       el.innerHTML = `<div class="field"><label for="b-name">訂購人姓名</label><input class="input" id="b-name" autocomplete="name" maxlength="30"><span class="hint" id="b-name-id"${st.delivery === 'ship' && st.rSame ? '' : ' hidden'}>7-11 取件要核對證件，請填證件上的本名。</span></div>
-<div class="field"><label for="b-phone">手機</label><input class="input" id="b-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="0912345678"><span class="hint">供商品領取及寄送相關事宜聯繫使用。</span></div>
-<div class="field sidf"><label for="b-sid">學號</label><input class="input" id="b-sid" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="例如 112103046"${st.notStudent ? ' disabled' : ''}><span class="hint">請對照學生證填${sidOn() && st.delivery === 'pickup' ? '，到辦公室領取時可以直接掃學生證' : ''}。</span>
-<label class="check not-stu"><input type="checkbox" id="b-notstu"${st.notStudent ? ' checked' : ''}><span>我不是在校生（校友、校外）</span></label>
+<div class="field"><label for="b-phone">手機</label><input class="input" id="b-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16"><span class="hint">供商品領取及寄送相關事宜聯繫使用。</span></div>
+<div class="field sidf"><label for="b-sid">學號</label><input class="input" id="b-sid" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false"${st.notStudent ? ' disabled' : ''}><span class="hint">請對照學生證填${sidOn() && st.delivery === 'pickup' ? '，到辦公室領取時可以直接掃學生證' : ''}。</span>
+<label class="check not-stu"><input type="checkbox" id="b-notstu"${st.notStudent ? ' checked' : ''}><span>我是校友或校外人士（無政大在學學號）</span></label>
 <span class="hint" id="b-auto" hidden>已帶入第 1 步填的學號和姓名；幫別人買的話，請改成你自己的。</span></div>
-<div class="field"><label for="b-email">Email</label><input class="input" id="b-email" type="email" autocomplete="email" maxlength="120" spellcheck="false" autocapitalize="off" placeholder="學號@g.nccu.edu.tw"><span class="hint">訂單確認信及到貨通知將寄送至此 Email。</span><span class="hint mail-sug" id="b-email-sug" hidden></span></div>`;
+<div class="field"><label for="b-email">Email</label><input class="input" id="b-email" type="email" autocomplete="email" maxlength="120" spellcheck="false" autocapitalize="off" placeholder="常用信箱"><span class="hint">訂單確認信及到貨通知將寄送至此 Email。</span><span class="hint mail-sug" id="b-email-sug" hidden></span></div>`;
       bindFields(el);
       liveContact(el);
       autoBuyer();
@@ -467,7 +467,7 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
       chk('b-name', (x) => x.length <= 30, ['請填訂購人姓名', '姓名太長了']);
       lb('b-phone', '請填手機號碼');
       // v12（12/13 范魁）：學號必填；不是在校生的勾「我不是在校生」
-      if (sidShown()) lb('b-sid', st.notStudent ? null : '請填學號，或勾選「我不是在校生」');
+      if (sidShown()) lb('b-sid', st.notStudent ? null : '請填學號，或勾選「我是校友或校外人士」');
       // 打錯的說明（和「改成…」「沒錯，就是這個」按鈕）顯示在欄位下方
       lb('b-email', '請填 Email');
     }
@@ -632,8 +632,8 @@ ${pcValid() ? `<h3 class="cf-h">會費名單比對</h3><div class="cf-pc">${memb
 <h3 class="cf-h">訂單內容</h3>
 <dl class="cf-list">
 ${row('數量', `${p.items.length} 條${x.nMem ? `（${e(GS.pn('member'))} ${x.nMem} 條）` : ''}${edit('qty', '數量')}`)}
-${ship ? row('領取方式', `7-11 寄送：<span class="sysf">${e(p.shipment.store_name)}</span>（${e(p.shipment.store_id)}）${edit('delivery', '領取方式')}`, [storeAddr(p.shipment.store_id), `收件人 ${e(p.shipment.recipient_name)}`, e(shipT)].filter(Boolean).join('<br>'))
-        : row('領取方式', `到學生會辦公室領${edit('delivery', '領取方式')}`, e(pickupT))}
+${ship ? row('領取方式', `7-ELEVEN 超商取貨：<span class="sysf">${e(p.shipment.store_name)}</span>（${e(p.shipment.store_id)}）${edit('delivery', '領取方式')}`, [storeAddr(p.shipment.store_id), `收件人 ${e(p.shipment.recipient_name)}`, e(shipT)].filter(Boolean).join('<br>'))
+        : row('領取方式', `學生會辦公室領取${edit('delivery', '領取方式')}`, e(pickupT))}
 ${row('付款', pay[0] + edit('pay', '付款'), pay[1])}
 ${row('預購截止', cat && cat.preorder_close_at ? GS.dt(cat.preorder_close_at) : T(null))}
 </dl>
@@ -650,7 +650,8 @@ ${row('Email', `<span class="cf-mail">${e(p.email)}</span>`, '訂單確認信及
       `我了解本次畢業領巾採預購成團制，已付款的訂購數量須達 ${th} 條才會製作，若未達成團門檻，學生會將全額退款（含運費）。`,
       `我了解學生會辦公室領取及超商寄送預計自 ${e(pd.d)}起開始${pd.prov ? '（暫定）' : ''}，實際時程以學生會後續通知為準。`,
       '我了解領巾圖片為設計示意圖，實際成品以實物為準。',
-      '我已閱讀並同意「<button type="button" class="linkbtn" data-term="t-group">預購須知</button>」及「<button type="button" class="linkbtn" data-term="t-privacy">個人資料蒐集告知</button>」。',
+      // 12/17 01:21 會長：預購須知併進常見問題
+      '我已閱讀「<button type="button" class="linkbtn" data-term="faq-all">常見問題與預購須知</button>」之完整內容，並同意相關交易條件。',
     ].map((t, i) => `<label class="check"><input type="checkbox" id="ck${i}"><span>${t}</span></label>`).join('')}</div>
 <p class="err" id="send-err" role="alert" hidden style="margin-top:10px"></p></div>`;
   }

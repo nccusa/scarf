@@ -34,7 +34,7 @@
 <p class="lede">輸入下單時填的手機和 Email。</p></section>
 ${msg ? `<p class="err box" role="alert">${e(msg)}</p>` : ''}
 <form class="card lookup" id="lk" novalidate>
-<div class="field"><label for="lk-phone">手機</label><input class="input" type="tel" id="lk-phone" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="0912345678"></div>
+<div class="field"><label for="lk-phone">手機</label><input class="input" type="tel" id="lk-phone" autocomplete="tel" inputmode="tel" maxlength="16"></div>
 <div class="field"><label for="lk-email">Email</label><input class="input" type="email" id="lk-email" autocomplete="email" maxlength="120" spellcheck="false"></div>
 <p class="err" id="lk-err" role="alert" hidden></p>
 <button class="btn btn-primary btn-block" type="submit">查詢</button>
@@ -252,7 +252,7 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
     <dt>Email</dt><dd><span id="em-now">${e(o.email)}</span>${['pending', 'reported', 'paid'].includes(o.status) ? ` <button type="button" class="linkbtn small" id="em-edit">打錯了，改 Email</button>
       <form id="em-form" hidden novalidate style="margin-top:8px"><div class="field"><label for="em-in" class="vh">新的 Email</label><input class="input" id="em-in" type="email" autocomplete="email" maxlength="120" spellcheck="false" value="${e(o.email)}"><span class="hint" id="em-tip" hidden></span><span class="err" id="em-err" hidden></span></div>
       <div class="actrow"><button type="submit" class="btn btn-primary btn-sm">儲存</button><button type="button" class="btn btn-ghost btn-sm" id="em-cancel">不改了</button></div></form>` : ''}</dd>
-    <dt>領取方式</dt><dd>${o.delivery === 'ship' && o.shipment ? `7-11 寄送：<span class="sysf">${e(o.shipment.store_name)}</span>（${e(o.shipment.store_id)}），收件人 ${e(o.shipment.recipient_name)} ${e(o.shipment.recipient_phone)}` : '學生會辦公室領取'}</dd>
+    <dt>領取方式</dt><dd>${o.delivery === 'ship' && o.shipment ? `7-ELEVEN 超商取貨：<span class="sysf">${e(o.shipment.store_name)}</span>（${e(o.shipment.store_id)}），收件人 ${e(o.shipment.recipient_name)} ${e(o.shipment.recipient_phone)}` : '學生會辦公室領取'}</dd>
     <dt>付款方式</dt><dd>${o.payment_method === 'cash' ? '現金' : o.payment_method === 'transfer' ? '轉帳' : '不用付款'}</dd>
     <dt>下單時間</dt><dd>${GS.dt(o.created_at)}</dd>
   </dl>
@@ -266,8 +266,8 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
   <details class="acc"><summary><span class="q">${o.can_change_delivery ? '改領取方式或寄送資料' : '改寄送門市或收件人'}</span><span class="s">${o.can_change_delivery ? '付款前都可以改' : chgUntil()}</span></summary><div class="body">
   <form id="chg" novalidate>
     ${o.can_change_delivery ? `<fieldset class="tiles"><legend class="vh">領取方式</legend>
-      <label class="tile"><input type="radio" name="dv" value="pickup" ${!ship ? 'checked' : ''}><span class="t">到學生會辦公室領</span><span class="p">免運費</span></label>
-      <label class="tile"><input type="radio" name="dv" value="ship" ${ship ? 'checked' : ''}><span class="t">7-11 店到店寄送</span><span class="p">＋${GS.money(cat ? cat.shipping_fee : 75)}</span><span class="d">${e(GS.pn('member'))}照樣算，另加運費。<b class="d-warn">校內的維德門市不能收 7-11 寄送。</b></span></label>
+      <label class="tile"><input type="radio" name="dv" value="pickup" ${!ship ? 'checked' : ''}><span class="t">學生會辦公室領取</span><span class="p">免運費</span></label>
+      <label class="tile"><input type="radio" name="dv" value="ship" ${ship ? 'checked' : ''}><span class="t">7-ELEVEN 超商取貨</span><span class="p">＋${GS.money(cat ? cat.shipping_fee : 75)}</span><span class="d">${e(GS.Info ? GS.Info.shipText(cat) + '。' : '')}<b class="d-warn">校內維德門市（商七）不提供取貨服務，請選擇其他門市。</b></span></label>
     </fieldset>` : '<input type="hidden" name="dv" value="ship">'}
     <div id="chg-ship" ${ship ? '' : 'hidden'} style="margin-top:16px">
       <div class="field"><label for="c-rn">收件人真實姓名</label><input class="input" type="text" id="c-rn" maxlength="30" value="${e(sh.recipient_name || '')}" autocomplete="shipping name"></div>
@@ -295,18 +295,13 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
     if (GS.Info && GS.Info.faqHtml && !['cancelled', 'refunded'].includes(o.status)) {
       html += `
 <section class="sec" aria-labelledby="h-faq">
-  <h2 class="h3" id="h-faq">常見問題</h2>
+  <h2 class="h3" id="h-faq">常見問題與預購須知</h2>
   <div class="faq">${GS.Info.faqHtml(cat, 2)}</div>
 </section>`;
     }
-    // 須知：一節一節收起來
-    html += `
-<section class="sec" aria-labelledby="h-terms">
-  <h2 class="h3" id="h-terms">預購須知</h2>
-  <p class="small muted" style="margin-bottom:10px">下單時同意的版本。</p>
-  <div>${GS.termsList(cat).map((t) => GS.Info.acc(t.id, e(t.title), e(t.sum), t.html)).join('')}${GS.Info.acc('t-privacy', '個人資料蒐集告知', '蒐集哪些資料、用在哪裡、存多久', GS.privacy())}</div>
-  ${GS.api.isTest ? '' : '<p class="no-print" style="margin-top:16px"><button type="button" class="btn btn-ghost" onclick="window.print()">列印或另存 PDF</button></p>'}
-</section>`;
+    // 12/17 01:21 會長：預購須知刪掉（併進「常見問題與預購須知」）；列印按鈕留著
+    if (!GS.api.isTest) html += `
+<section class="sec no-print"><p><button type="button" class="btn btn-ghost" onclick="window.print()">列印或另存 PDF</button></p></section>`;
     view.innerHTML = html;
     bind(o);
     document.title = `${o.order_no}｜我的訂單｜畢業領巾預購`;

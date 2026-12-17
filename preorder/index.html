@@ -32,8 +32,8 @@
 <link rel="preload" href="assets/fonts/grot-800.woff2?v=55" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/intro/hd/f000.webp?v=48x" as="fetch" crossorigin media="(min-aspect-ratio: 5/4)">
 <link rel="preload" href="assets/intro/m/hd/f000.webp?v=48x" as="fetch" crossorigin media="(max-aspect-ratio: 5/4)">
-<link rel="stylesheet" href="assets/base.css?v=20261216g">
-<link rel="stylesheet" href="assets/a.css?v=20261216g">
+<link rel="stylesheet" href="assets/base.css?v=20261217b">
+<link rel="stylesheet" href="assets/a.css?v=20261217b">
 </head>
 <body>
 <a class="skip" href="#order">跳到預購表單</a>
@@ -117,7 +117,7 @@
       <form class="form" id="form" novalidate>
         <p class="lede" id="closed" hidden></p>
         <!-- 12/13：個資法第 8 條的告知要在填寫前看得到（legal.md），表單最上面放一句和連結，全文在「注意事項」 -->
-        <p class="small muted pdpa-top">下單會蒐集姓名、手機、Email 等資料，只用在這次預購。<button type="button" class="linkbtn" data-term="t-privacy">看個人資料蒐集告知</button></p>
+        <p class="small muted pdpa-top">下單會蒐集姓名、手機、Email 等資料，只用在這次預購。<button type="button" class="linkbtn" data-term="faq-s6">看個人資料與隱私說明</button></p>
         <section class="grp" aria-labelledby="g1"><h3 class="gh" id="g1"><span class="n">1</span>要幾條</h3><div data-block="qty"></div><div data-block="members"></div></section>
         <section class="grp" aria-labelledby="g2"><h3 class="gh" id="g2"><span class="n">2</span>怎麼拿到</h3><div data-block="delivery"></div></section>
         <section class="grp" aria-labelledby="g3"><h3 class="gh" id="g3"><span class="n">3</span>聯絡和付款</h3><div data-block="contact"></div><p class="sub">付款方式</p><div data-block="pay"></div></section>
@@ -139,7 +139,7 @@
     <div class="sec-head"><h2 class="h2" id="h-know">注意事項</h2></div>
     <div class="know-grid">
       <div class="side"><h3 class="kh">時程</h3><div id="timeline"></div></div>
-      <div><h3 class="kh">常見問題</h3><div id="faq"></div><h3 class="kh">預購須知</h3><div id="terms"></div></div>
+      <!-- 12/17 01:21 會長：預購須知刪掉，常見問題改成「常見問題與預購須知」 --><div><h3 class="kh" id="faq-all">常見問題與預購須知</h3><div id="faq"></div></div>
     </div>
   </section>
 </main>
@@ -154,14 +154,14 @@
   <div class="sheet-f"><div style="display:flex;gap:10px"><button type="button" class="btn btn-ghost" data-close>回去修改</button><button type="button" class="btn btn-primary" style="flex:1" id="send">送出訂單</button></div></div>
 </dialog>
 
-<script src="assets/config.js?v=20261216g"></script>
-<script src="assets/api.js?v=20261216g"></script>
-<script src="assets/common.js?v=20261216g"></script>
-<script src="assets/info.js?v=20261216g"></script>
-<script src="assets/core.js?v=20261216g"></script>
-<script src="assets/intro.js?v=20261216g"></script>
-<script src="assets/launch.js?v=20261216g"></script>
-<script src="assets/a.js?v=20261216g"></script>
+<script src="assets/config.js?v=20261217b"></script>
+<script src="assets/api.js?v=20261217b"></script>
+<script src="assets/common.js?v=20261217b"></script>
+<script src="assets/info.js?v=20261217b"></script>
+<script src="assets/core.js?v=20261217b"></script>
+<script src="assets/intro.js?v=20261217b"></script>
+<script src="assets/launch.js?v=20261217b"></script>
+<script src="assets/a.js?v=20261217b"></script>
 <script>GS.registerSW();</script>
 </body>
 </html>

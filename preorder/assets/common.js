@@ -225,8 +225,8 @@
     if (!v) return {};
     const sid = ctx && ctx.sid && SID_RE.test(ctx.sid) ? ctx.sid : '';
     const at = v.lastIndexOf('@');
-    if (at < 0) return { block: true, short: true, msg: 'Email 要有一個 @，例如 學號@g.nccu.edu.tw' };
-    if (at < 1 || v.indexOf('@') !== at) return { block: true, now: at > 0, msg: 'Email 只能有一個 @，例如 學號@g.nccu.edu.tw' };
+    if (at < 0) return { block: true, short: true, msg: 'Email 要有一個 @' };
+    if (at < 1 || v.indexOf('@') !== at) return { block: true, now: at > 0, msg: 'Email 只能有一個 @' };
     if (/[^\x21-\x7e]/.test(v)) return { block: true, now: true, msg: 'Email 裡有中文或全形字，請用英文輸入法再打一次' };
     const local = v.slice(0, at), dom = v.slice(at + 1).toLowerCase(), L = local.toUpperCase();
     if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(dom)) return { block: true, short: true, msg: 'Email 的 @ 後面好像不完整，再看一次' };
@@ -403,13 +403,13 @@
     if (bar) return;
     bar = document.createElement('div');
     bar.id = 'ckbar'; bar.className = 'ckbar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Cookie 設定');
-    const more = document.getElementById('t-privacy') ? '<button type="button" class="linkbtn" data-ck="more">看個資告知</button>' : '';
+    const more = document.getElementById('faq-s6') || document.getElementById('faq-all') ? '<button type="button" class="linkbtn" data-ck="more">看個人資料與隱私說明</button>' : '';   // 12/17：預購須知拿掉，連到常見問題六
     bar.innerHTML = `<p>我們想用 Google Analytics 統計瀏覽人數和大家從哪個連結點進來，會在瀏覽器存 Cookie；不會送出你的姓名、手機、Email 或訂單編號。${more}</p>
 <div class="ck-acts"><button type="button" class="btn btn-ghost" data-ck="no">全部拒絕</button><button type="button" class="btn btn-ghost" data-ck="yes">全部同意</button></div>`;
     bar.addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-ck]'); if (!b) return;
       const k = b.dataset.ck;
-      if (k === 'more') { if (GS.Info && GS.Info.openTerm) GS.Info.openTerm('t-privacy'); return; }
+      if (k === 'more') { if (GS.Info && GS.Info.openTerm) GS.Info.openTerm('faq-s6'); return; }
       GS.consent.set(k); GS.consentBar(false);
       if (k === 'yes' && GS._gaPending) loadGa(GS._gaPending);
       if (k === 'no') { if (GS._ga && window.gtag) window['ga-disable-' + GS._ga] = true; GS.gaOff(); }
