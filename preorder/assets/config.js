@@ -34,8 +34,8 @@ window.GS_CONFIG = {
     name: null,        // 待補：正式品名（例如「國立政治大學美式畢業領巾」）
     style: '品牌藍底、白色刺繡；左邊是英文圓形校徽，右邊是直式書法校名「國立政治大學」',
     styleNote: '畢業領巾實驗室調查票數最高的組合',
-    size: '單邊寬 13 公分、長 85 公分（待廠商確認）',
-    material: null,    // 待補（待廠商提供）
+    size: '單邊寬約 13 公分、長約 90 公分',
+    material: '聚酯纖維',  // 12/17 廠商確認
     embroidery: null,  // 待補：刺繡方式
     origin: null,      // 待補：產地
     care: null,        // 待補：洗滌與保養
