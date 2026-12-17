@@ -181,13 +181,13 @@ h1,h2,h3,p{margin:0}
 .fig figcaption{position:absolute;left:14px;bottom:12px;font-size:12.5px;color:var(--muted);background:rgba(255,255,255,.86);padding:3px 9px;border-radius:6px}
 
 /* 彈出面板：手機從下方滑出，電腦從右側滑出 */
-dialog.sheet{position:fixed;inset:auto 0 0 0;margin:0;width:100%;max-width:none;max-height:92svh;padding:0;border:0;border-radius:20px 20px 0 0;background:var(--white);color:var(--ink);display:flex;flex-direction:column;overflow:hidden}
+dialog.sheet{position:fixed;inset:auto 0 0 0;margin:0;width:100%;max-width:none;max-height:92vh;max-height:92svh;padding:0;border:0;border-radius:20px 20px 0 0;background:var(--white);color:var(--ink);display:flex;flex-direction:column;overflow:hidden}
 dialog.sheet:not([open]){display:none}
 dialog.sheet::backdrop{background:rgba(11,11,12,.42)}
 .sheet-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--hair)}
 .sheet-h .h3{margin:0}
 .sheet-x{width:44px;height:44px;border-radius:50%;border:0;background:var(--paper);cursor:pointer;display:grid;place-items:center}
-.sheet-b{overflow:auto;padding:8px 20px 24px;flex:1}
+.sheet-b{overflow:auto;-webkit-overflow-scrolling:touch;padding:8px 20px 24px;flex:1 1 auto;min-height:0}  /* 12/17 21:55：flex:1（基準 0%）在 iPhone（WebKit）會把內容壓成只剩 padding，確認訂單看不到內容 → 改 auto */
 .sheet-f{padding:14px 20px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--hair);background:var(--white)}
 @media (min-width:860px){
   dialog.sheet{inset:0 0 0 auto;width:min(520px,100%);height:100%;max-height:none;border-radius:0}

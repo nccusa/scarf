@@ -211,6 +211,7 @@
     $('#c-body').innerHTML = O.confirmHtml();
     GS.Info.bind($('#c-body'));
     dlg.showModal();
+    $('#c-body').scrollTop = 0; // 每次打開都從金額開始看
     GS.track('view_summary', { delivery: O.st.delivery, payment_type: O.st.pay, quantity: O.st.qty });
   });
   dlg.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => dlg.close()));
