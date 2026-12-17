@@ -24,12 +24,18 @@ body.adm{font-family:var(--sys);background:var(--white);font-size:15px;line-heig
 .side button[aria-current="page"]{background:var(--navy-tint);color:var(--navy);font-weight:700}
 .side .badge{font:700 12px/1 var(--grot);background:var(--navy);color:var(--white);border-radius:var(--pill);padding:4px 7px}
 .side .sep{height:1px;background:var(--hair);margin:8px 6px}
+/* 12/17：選單分組（每天／出貨／設定） */
+.side .grp{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em;padding:14px 14px 4px}
+.side .grp:first-child{padding-top:2px}
 .main{padding:26px clamp(16px,3vw,40px) 80px;max-width:1180px;width:100%;outline:none}
 @media (max-width:900px){
   .shell{grid-template-columns:1fr}
   .side{position:sticky;top:53px;z-index:15;height:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--hair);padding:6px 10px;background:var(--white)}
   .side button{white-space:nowrap;padding:8px 12px}
   .side .sep{display:none}
+  /* 手機的橫向功能列：組名改成一條細分隔線 */
+  .side .grp{flex:none;font-size:0;padding:0;width:1px;align-self:stretch;background:var(--hair);margin:6px 6px}
+  .side .grp:first-child{display:none}
   .bar{padding:8px 14px;gap:8px}
   .bar .who{display:none}
   /* 12/8：手機上標題和「測試環境」擠成兩行。標題縮成「後台」、按鈕縮成「預購頁」 */
@@ -52,7 +58,7 @@ body.adm{font-family:var(--sys);background:var(--white);font-size:15px;line-heig
 /* 頁首 */
 .ph{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
 .ph .h2{font-size:26px}
-.ph p{color:var(--muted);font-size:14px;margin-top:4px}
+.ph p,.ph .phsub{color:var(--muted);font-size:14px;margin-top:4px}
 .ph .acts{display:flex;gap:8px;flex-wrap:wrap}
 
 /* 卡片和區塊 */
@@ -212,3 +218,29 @@ ol.steps a{color:var(--navy)}
   .seg span{border-radius:12px}
 }
 .tbl .mono{white-space:nowrap}
+
+/* 12/17 會長「後台很難閱讀」：長說明收進「說明」 */
+.more-btn{all:unset;cursor:pointer;color:var(--navy);text-decoration:underline;text-underline-offset:3px;font-size:13px;margin-left:6px;white-space:nowrap}
+.more-btn:focus-visible{outline:2px solid var(--navy);outline-offset:2px;border-radius:4px}
+.more-tx{display:block;margin-top:4px}
+.more-tx[hidden]{display:none}
+/* 總覽「現在要處理」 */
+.todo{border-color:var(--navy);border-width:1.5px}
+.todo .checks li{align-items:center}
+.todo .checks .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.todo .checks .tx .muted{font-size:13px}
+.todo .checks .do .ic{background:var(--navy-tint);color:var(--navy)}
+.todo .go{flex:none;min-height:34px;font-size:13px}
+.todo .ok-line{font-weight:700;color:var(--navy);padding:6px 0}
+.todo .done-list{margin-top:10px;border-top:1px solid var(--hair);padding-top:8px}
+.todo .done-list summary{cursor:pointer;font-size:13px;color:var(--muted)}
+/* 開賣設定的進階設定、出貨進度的提醒 */
+details.adv{margin:6px 0 14px;border:1px solid var(--line);border-radius:16px;padding:0 18px}
+details.adv>summary{cursor:pointer;padding:16px 0;font-weight:700}
+details.adv>summary .muted{font-weight:400;font-size:13px;margin-left:6px}
+details.adv[open]>summary{border-bottom:1px solid var(--hair);margin-bottom:14px}
+details.adv .cardx{border:0;padding:0 0 18px;margin:0 0 14px;border-bottom:1px solid var(--hair);border-radius:0}
+details.adv .cardx:last-child{border-bottom:0}
+.warn-card{border-color:var(--err);background:var(--err-tint)}
+.warn-card p{font-size:14px;line-height:1.7}
+.savebar .dirty-n{color:var(--err)}

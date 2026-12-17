@@ -16,23 +16,29 @@
   const MCHK = { none: '', matched: '會費優惠價', manual: '會費優惠價（人工）', not_found: '會費名單比對不到', used: '學號額度已用', ship: '寄送不適用會費優惠價（12/8 以前）', unverified: '沒過人機驗證，沒比對', limited: '比對次數超過上限，沒比對', transferred: '額度已轉給本人' };
   const FLAG = { members5: '填 5 位以上繳會費同學', fail_half: '會費名單比對失敗超過一半', src_burst: '同一來源比對很多次', unpaid_report: '回報後查不到款項' };
   const METHOD = { memo: '對帳：備註有訂單編號', last5: '對帳：末五碼和金額', manual: '人工入帳', cash: '現金', test: '測試模擬付款', gift: '贈送' };
+  // 12/17 會長「後台很難閱讀」：選單照什麼時候用分三組（每天、2 月出貨、設定好就不動的）
   const NAV = [
+    ['#', '每天'],
     ['home', '總覽', ['admin', 'finance', 'scanner']],
     ['orders', '訂單', ['admin', 'finance', 'scanner']],
-    ['pickup', '領取', ['admin', 'finance', 'scanner']],
     ['recon', '對帳', ['admin', 'finance']],
-    ['cash', '現金', ['admin', 'finance']],
-    ['ship', '寄送', ['admin', 'finance']],
     ['cancel', '待取消', ['admin', 'finance']],
     ['quota', '會費優惠額度', ['admin', 'finance']],
-    '-',
-    ['mail', '寄信', ['admin']],
+    ['#', '出貨（2 月起）'],
+    ['stage', '出貨進度', ['admin']],
+    ['pickup', '領取', ['admin', 'finance', 'scanner']],
+    ['ship', '寄送', ['admin', 'finance']],
+    ['cash', '現金', ['admin', 'finance']],   // 現金收款關著時不放在選單（網址 #cash 還是打得開）
+    ['#', '設定'],
     ['sales', '開賣設定', ['admin']],
     ['content', '頁面內容', ['admin']],
     ['money', '收款和領取', ['admin']],
+    ['mail', '寄信', ['admin']],
     ['staff', '幹部', ['admin']],
     ['log', '紀錄', ['admin']],
   ];
+  const isView = (n) => Array.isArray(n) && n[0] !== '#';
+  const HIDE = new Set();
   let sb = null;
 
   // ---------- 小工具 ----------
@@ -89,7 +95,25 @@
   const inp = (id, v, attrs) => `<input class="input" id="${id}" value="${e(v == null ? '' : v)}" ${attrs || ''}>`;
   const area = (id, v, attrs) => `<textarea class="input" id="${id}" ${attrs || ''}>${e(v == null ? '' : v)}</textarea>`;
   const sw = (id, on, title, desc) => `<label class="switch"><input type="checkbox" id="${id}"${on ? ' checked' : ''}><span><b>${title}</b>${desc ? `<span>${desc}</span>` : ''}</span></label>`;
-  const page = (title, sub, acts) => `<div class="ph"><div><h1 class="h2">${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
+  // 12/17：說明太長時只留第一句，其他收進「說明」（標籤沒配對好就不拆）
+  function brief(html, max) {
+    const plain = String(html || '').replace(/<[^>]+>/g, '');
+    if (plain.length <= (max || 60)) return null;
+    const i = html.indexOf('。');
+    if (i < 0 || i >= html.length - 2) return null;
+    const a = html.slice(0, i + 1), b = html.slice(i + 1);
+    const bal = (x) => (x.match(/<(b|a|span|code)\b/g) || []).length === (x.match(/<\/(b|a|span|code)>/g) || []).length;
+    return bal(a) && bal(b) ? [a, b] : null;
+  }
+  const moreHtml = (k) => `${k[0]}<button type="button" class="more-btn" aria-expanded="false">說明</button><span class="more-tx" hidden>${k[1]}</span>`;
+  const subHtml = (sub, max) => { const k = brief(sub, max); return k ? moreHtml(k) : sub; };
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest && ev.target.closest('.more-btn'); if (!b) return;
+    const t = b.nextElementSibling, open = t.hidden; t.hidden = !open; b.setAttribute('aria-expanded', String(open)); b.textContent = open ? '收起' : '說明';
+  });
+  const page = (title, sub, acts) => `<div class="ph"><div><h1 class="h2">${title}</h1>${sub ? `<div class="phsub">${subHtml(sub, 50)}</div>` : ''}</div>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
+  // 卡片裡的長說明也一樣（畫完頁面後整理）
+  function tidy(m) { $$('.cardx > p.sub', m).forEach((p) => { if (!p.dataset.tidy) { p.dataset.tidy = '1'; const k = brief(p.innerHTML, 70); if (k) p.innerHTML = moreHtml(k); } }); }
 
   // ---------- 登入 ----------
   function showLogin(msg) {
@@ -130,6 +154,7 @@ ${field('lg-pw', '密碼', '<input class="input" id="lg-pw" type="password" auto
     $('#mode').hidden = !me.test_mode; $('#mode').textContent = GS.api.isTest ? '測試環境' : '試營運（測試模式）';
     nav();
     route();
+    GS.api.catalog().then((c) => { if (c && c.cash_enabled === false) { HIDE.add('cash'); nav(); } }).catch(() => {});
   }
   async function logout() {
     if (sb) await sb.auth.signOut().catch(() => {});
@@ -139,19 +164,30 @@ ${field('lg-pw', '密碼', '<input class="input" id="lg-pw" type="password" auto
 
   // ---------- 導覽 ----------
   function nav() {
-    $('#nav').innerHTML = NAV.map((n) => (n === '-' ? '<span class="sep" aria-hidden="true"></span>' : n[2].includes(A.role)
-      ? `<button type="button" data-v="${n[0]}"${A.view === n[0] ? ' aria-current="page"' : ''}>${n[1]}<span class="badge" id="bd-${n[0]}" hidden></span></button>` : '')).join('');
-    $$('#nav [data-v]').forEach((b) => b.addEventListener('click', () => { location.hash = b.dataset.v; }));
+    // 組名只在那一組有看得到的功能時才出現
+    const out = []; let grp = null;
+    NAV.forEach((n) => {
+      if (!isView(n)) { grp = n[1]; return; }
+      if (!n[2].includes(A.role) || HIDE.has(n[0])) return;
+      if (grp) { out.push(`<span class="grp">${e(grp)}</span>`); grp = null; }
+      out.push(`<button type="button" data-v="${n[0]}"${A.view === n[0] ? ' aria-current="page"' : ''}>${n[1]}<span class="badge" id="bd-${n[0]}" hidden></span></button>`);
+    });
+    $('#nav').innerHTML = out.join('');
+    $$('#nav [data-v]').forEach((b) => b.addEventListener('click', async () => {
+      if (A.dirty && b.dataset.v !== A.view && !(await GS.ask('這頁有改了還沒儲存的設定，要離開嗎？離開就不會存。', '離開'))) return;
+      A.dirty = false; location.hash = b.dataset.v;
+    }));
   }
   function route() {
     stopScan();  // 離開領取頁就關相機
     const v = (location.hash || '#home').slice(1).split('/')[0];
-    const ok = NAV.find((n) => n !== '-' && n[0] === v && n[2].includes(A.role));
+    const ok = NAV.find((n) => isView(n) && n[0] === v && n[2].includes(A.role));
+    A.dirty = false;
     A.view = ok ? v : 'home';
     $$('#nav [data-v]').forEach((b) => (b.dataset.v === A.view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
     const m = $('#main');
     m.innerHTML = '<p class="empty">讀取中…</p>';
-    busy(null, () => VIEWS[A.view](m)).then(() => m.focus({ preventScroll: true }));
+    busy(null, () => VIEWS[A.view](m)).then(() => { tidy(m); m.focus({ preventScroll: true }); });
   }
   window.addEventListener('hashchange', () => { if (A.role) route(); });
 
@@ -183,28 +219,48 @@ ${field('lg-pw', '密碼', '<input class="input" id="lg-pw" type="password" auto
     const pct = Math.min(100, Math.round((ov.paid_qty / Math.max(1, ov.threshold)) * 100));
     const SALES = { open: '開放預購中', not_yet: '還沒開放', closed: '已截止', paused: '暫停接單' };
     const days = (ov.by_day || []).slice(-21), maxq = Math.max(1, ...days.map((d) => d.qty));
-    const chk = (ok, title, desc, go) => `<li class="${ok ? 'ok' : 'no'}"><span class="ic">${ok ? '✓' : '!'}</span><span><b>${title}</b>${desc ? `<br><span class="muted">${desc}</span>` : ''}${go && !ok ? `　<a href="#${go}">去設定</a>` : ''}</span></li>`;
     const hrs = ov.last_import ? Math.floor((Date.now() - new Date(ov.last_import)) / 36e5) : null;
+    // 12/17 會長「後台很難閱讀」：總覽最上面只列還沒做完的事，每項一個按鈕直接過去；做完的設定收起來
+    const [st, cc, ml, fl] = await Promise.all([
+      can('admin') ? call('gs_admin_get_settings').catch(() => null) : null,
+      can('admin', 'finance') ? call('gs_admin_cancel_candidates').catch(() => null) : null,
+      can('admin') ? call('gs_admin_mail_status').catch(() => null) : null,
+      can('admin', 'finance') ? call('gs_admin_list_orders', { p: { flag: 'suspicious', limit: 1, offset: 0 } }).catch(() => null) : null,
+    ]);
+    if (st) A.settings = st;
+    const todo = [], setupOk = [];
+    const item = (title, desc, href, label, warn) => todo.push(`<li class="${warn ? 'no' : 'do'}"><span class="ic">${warn ? '!' : '•'}</span><span class="tx"><b>${title}</b>${desc ? `<span class="muted">${desc}</span>` : ''}</span>${href ? `<a class="btn-s quiet go" href="${href}"${href === '#orders' ? ' data-flag="1"' : ''}>${label || '去處理'}</a>` : ''}</li>`);
+    const setup = (ok, name, title, desc, href, label) => { if (ok) setupOk.push(name); else item(title, desc, href, label, true); };
+    if (can('admin', 'finance')) {
+      if (ov.bank_unmatched) item(`${ov.bank_unmatched} 筆款項要人工確認`, '郵局明細裡對不到唯一一筆訂單的款項', '#recon', '去對帳');
+      const rep = cnt('reported');
+      if (rep) item(`${rep} 筆同學回報已轉帳`, '匯入郵局明細後會自動變成已付款', '#recon', '匯入明細');
+      if ((cnt('pending') + rep) && (hrs == null || hrs >= 24)) item(hrs == null ? '郵局明細還沒匯入過' : `郵局明細 ${hrs} 小時沒匯入`, '轉帳的訂單要匯入明細才會變已付款', '#recon', '去匯入', true);
+      if (cc && cc.rows && cc.rows.length) item(`${cc.rows.length} 筆回報後查不到款項`, '先寄補正通知，還是沒補正再取消', '#cancel', '去看');
+      if (fl && fl.total) item(`${fl.total} 筆可疑訂單`, '例如一筆填很多位繳會費同學、比對失敗很多次', '#orders', '去看');
+    }
+    if (ml && ml.counts && ml.counts.failed) item(`${ml.counts.failed} 封信寄失敗`, '可以在寄信頁重寄', '#mail', '去看', true);
+    if (can('admin') && st) {
+      const bankMiss = [['bank_name', '銀行名稱'], ['bank_code', '銀行代碼'], ['account_no', '帳號'], ['account_name', '戶名']].filter(([k]) => !st[k]).map(([, n]) => n);
+      setup(!bankMiss.length, '收款資料', '收款資料還缺：' + bankMiss.join('、'), '同學訂單頁的轉帳資訊和轉帳 QR Code 要四欄都有', '#money', '去填');
+      setup(!st.test_mode, '測試模式已關', '測試模式開著', '現在下的單都是測試訂單，訂單頁會寫「不用轉帳」', '#sales', '去關');
+      setup(st.mail_enabled, '寄信開關', '寄信開關關著', '同學收不到訂單成立、收到款項等通知信', '#mail', '去開');
+    }
+    if (can('admin')) {
+      setup(ov.member_key_ready, '會費名單比對金鑰', '會費名單比對金鑰還沒設定', '會長在 Supabase Vault 存 gs_member_hmac_key（不經過 Claude）');
+      setup(ov.members_loaded > 0, `會費名單（${ov.members_loaded} 位）`, '會費名單還沒匯入', '會費優惠價都會比對不到', '#sales', '去匯入');
+    }
     m.innerHTML = page('總覽', ov.test_mode ? '測試模式開著：現在的數字只算測試訂單，正式開賣前要到「開賣設定」關掉測試模式。' : '正式訂單的數字（不含測試訂單）。') + `
+<div class="cardx todo"><h3>現在要處理</h3>${todo.length ? `<ul class="checks">${todo.join('')}</ul>` : '<p class="ok-line">✓ 目前沒有要處理的事</p>'}
+  ${setupOk.length ? `<details class="done-list"><summary>已完成的設定（${setupOk.length}）</summary><p class="small muted">${setupOk.map(e).join('、')}</p></details>` : ''}</div>
 <div class="kpis">
   <div class="kpi"><span>已付款</span><b>${ov.paid_qty}<small style="display:inline;font-size:15px"> 條</small></b><small>門檻 ${ov.threshold} 條・${pct}%</small><div class="prog"><i style="width:${pct}%"></i></div></div>
   <div class="kpi"><span>待付款</span><b>${ov.open_qty}<small style="display:inline;font-size:15px"> 條</small></b><small>${cnt('pending') + cnt('reported')} 筆訂單</small></div>
   <div class="kpi"><span>已收金額</span><b>${money(ov.received)}</b><small>會費優惠價 ${ov.member_items} 條・寄送 ${ov.ship_orders} 筆</small></div>
   <div class="kpi"><span>今天新訂單</span><b>${ov.today}</b><small>已領取 ${cnt('picked_up')} 筆・已寄出 ${cnt('shipped')} 筆</small></div>
 </div>
-<div class="grid2 home2">
-  <div class="cardx"><h3>開賣狀態：${SALES[ov.sales] || ov.sales}</h3><p class="sub">${ov.preorder_open_at ? `預購 ${GS.dt(ov.preorder_open_at)} 開放，${ov.preorder_close_at ? GS.dt(ov.preorder_close_at) + ' 截止' : '沒有設截止時間'}` : '還沒設定預購時間'}</p>
+<div class="cardx"><h3>開賣狀態：${SALES[ov.sales] || ov.sales}</h3><p class="sub">${ov.preorder_open_at ? `預購 ${GS.dt(ov.preorder_open_at)} 開放，${ov.preorder_close_at ? GS.dt(ov.preorder_close_at) + ' 截止' : '沒有設截止時間'}` : '還沒設定預購時間'}</p>
     ${can('admin') ? `<div class="actrow">${ov.sales === 'paused' ? '<button type="button" class="btn-s" id="hm-resume">恢復接單</button>' : '<button type="button" class="btn-s ghost" id="hm-pause">暫停接單</button>'}<a class="btn-s quiet" href="#sales">開賣設定</a></div>` : ''}</div>
-  <div class="cardx"><h3>待辦</h3><ul class="checks">
-    ${ov.bank_unmatched ? `<li class="no"><span class="ic">!</span><span><b>${ov.bank_unmatched} 筆款項等人工確認</b>　<a href="#recon">去對帳</a></span></li>` : ''}
-    ${chk(ov.account_ready, '收款帳號', ov.account_ready ? '' : '還沒填，同學下單後看不到轉帳帳號', 'money')}
-    ${chk(ov.member_key_ready, '會費名單比對金鑰', ov.member_key_ready ? '' : '會長要在 Supabase Vault 存 gs_member_hmac_key（不經過 Claude）')}
-    ${chk(ov.members_loaded > 0, '會費名單', ov.members_loaded ? `已匯入 ${ov.members_loaded} 位繳會費同學${ov.member_price_enabled ? '' : '（會費優惠價目前關閉）'}` : '還沒匯入，會費優惠價都會比對不到', 'sales')}
-    ${chk(ov.cash_sessions_upcoming > 0, '現金繳費時段', ov.cash_sessions_upcoming ? `接下來有 ${ov.cash_sessions_upcoming} 個時段` : '還沒有之後的時段', 'cash')}
-    ${chk(hrs != null && hrs < 48, '郵局明細', hrs == null ? '還沒匯入過；轉帳訂單要匯入明細才會變已付款' : `最後一筆明細是 ${hrs} 小時前`, 'recon')}
-    ${chk(!ov.test_mode, '測試模式', ov.test_mode ? `開著（目前有 ${ov.test_orders} 筆測試訂單）` : '已關閉，收的是正式訂單', 'sales')}
-  </ul></div>
-</div>
 <div class="cardx"><h3>每天訂單（條數）</h3>${days.length ? `<div class="bars">${days.map((d) => `<div title="${e(d.day)}：${d.orders} 筆、${d.qty} 條"><small>${d.qty}</small><i style="height:${Math.round((d.qty / maxq) * 90)}px"></i><small>${e(d.day.slice(5).replace('-', '/'))}</small></div>`).join('')}</div>` : '<p class="empty">還沒有訂單</p>'}</div>
 <div class="cardx"><h3>訂單從哪裡來</h3><p class="sub">看同學是從哪個連結點進來下單的（記在同學的裝置 30 天，以最後一次點進來的連結為準；不含取消和贈送）。發文時用下面的「做帶標記的連結」，這裡才分得出來。</p>
 ${(ov.by_source || []).length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>來源</th><th class="r">訂單</th><th class="r">條數</th><th class="r">已付款</th></tr></thead><tbody>${ov.by_source.map((r) => `<tr><td>${e(refLabel(r))}</td><td class="r">${r.orders}</td><td class="r">${r.qty}</td><td class="r">${r.paid_orders} 筆・${r.paid_qty} 條</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">還沒有訂單</p>'}
@@ -216,6 +272,7 @@ ${ov.test_mode && can('admin') && ov.test_orders ? `<div class="cardx"><h3>試�
     if (p) p.addEventListener('click', () => pauseSales(p));
     if (r) r.addEventListener('click', async () => { const a = await askReason('恢復接單（照預購起訖時間）', '恢復接單'); if (a) await busy(r, async () => { await call('gs_admin_update_settings', { p: { sales_state: 'auto' }, p_reason: a.reason }); toast('已恢復接單'); route(); }); });
     if (pg) pg.addEventListener('click', () => purgeTest(pg));
+    $$('.todo a[data-flag]').forEach((x) => x.addEventListener('click', () => { A.of.flag = true; A.of.offset = 0; }));
     const bd = $('#bd-recon'); if (bd) { bd.hidden = !ov.bank_unmatched; bd.textContent = ov.bank_unmatched; }
     const rl = () => { const [a, b] = REF_LINKS[+$('#rl-ch').value]; const camp = ($('#rl-camp').value || 'preorder').trim().toLowerCase().replace(/[^a-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30) || 'preorder'; return refUrl(a, b, camp); };
     const rlo = () => { $('#rl-out').textContent = rl(); };
@@ -784,14 +841,15 @@ ${rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>訂單<
     const s = A.settings = await call('gs_admin_get_settings');
     const ov = A.ov || await call('gs_admin_overview');
     const prov = s.provisional || [];
-    const stg = (k, label, on) => `<div class="stg"><span><b>${label}</b><span class="sub">${on ? '已標記：' + GS.dt(on) : '還沒標記'}</span></span><button type="button" class="btn-s${on ? ' quiet' : ''}" data-stage="${k}" data-on="${on ? '0' : '1'}">${on ? '撤回' : '標記'}</button></div>`;
-    m.innerHTML = page('開賣設定', '改完按最下面的「儲存」，要寫原因。價格和運費只影響之後的新訂單。') + `
-<div class="cardx"><h3>訂單進度（同學訂單頁的進度條）</h3><p class="sub">同學看到的是「確認訂單 → 已付款 → 製作中 → 待取貨」。付款是每筆訂單自己的；製作中和到貨是全部一起，在這裡按。<b>標製作中時會寄「已達成團門檻、確定製作」通知信，標到貨時會寄到貨通知</b>，都寄給已付款的訂單（測試模式只寄測試名單；寄信開關關著時先排隊，打開才寄）。寄出的信收不回來。</p>
-${stg('producing', '製作中（已向廠商下單）', s.producing_at)}${stg('arrived', '到貨（開放領取、開始寄送）', s.arrived_at)}</div>
+    m.innerHTML = page('開賣設定', '改完按最下面的「儲存」，要寫原因。價格和運費只影響之後的新訂單。「製作中」「到貨」在左邊的「出貨進度」。') + `
 <div class="cardx"><h3>開賣狀態</h3><p class="sub">「依時間」會照下面的開放和截止時間自動開關。測試模式開著時，開賣時間前只有用「開賣前測試連結」打開的人可以下單。</p>
 <div class="seg" role="radiogroup" aria-label="開賣狀態">${[['auto', '依時間'], ['open', '強制開放'], ['paused', '暫停接單'], ['closed', '強制截止']].map(([k, n]) => `<label><input type="radio" name="ss" value="${k}"${s.sales_state === k ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>
 <div class="grid2" style="margin-top:14px">${field('s-open', '開放預購（台北時間）', `<input class="input" id="s-open" type="datetime-local" value="${toLocal(s.preorder_open_at)}">`)}${field('s-close', '預購截止（台北時間）', `<input class="input" id="s-close" type="datetime-local" value="${toLocal(s.preorder_close_at)}">`)}</div>
 ${field('s-pm', '暫停接單時給同學看的說明', area('s-pm', s.pause_message, 'rows="2" maxlength="300" placeholder="例如：系統維護到晚上 8 點，已經下單的人可以照常查訂單"'))}</div>
+<div class="cardx"><h3>測試模式</h3><p class="sub">開著的時候，所有新訂單都是測試訂單、可以模擬付款、預購頁上方會標「試營運」。正式開賣前：先清掉測試訂單，再關掉這裡。</p>${sw('s-test', s.test_mode, '測試模式')}
+${s.test_mode && ov.test_orders ? `<button type="button" class="btn-s danger" id="s-purge" style="margin-top:6px">清掉全部測試訂單（${ov.test_orders} 筆）</button>` : ''}
+${s.test_mode && s.tester_key ? `<p class="small" style="margin-top:10px"><b>開賣前測試連結</b>（只給幹部，不要公開）：開賣時間前，一般人看到的是倒數、不能下單；用這個連結打開的手機或電腦可以下測試單。</p>
+<p class="mono small" id="s-tester" style="word-break:break-all">${e(preorderUrl())}?tester=${e(encodeURIComponent(s.tester_key))}</p><button type="button" class="btn-s ghost" id="s-tester-copy">複製連結</button>` : ''}</div>
 <div class="cardx"><h3>價格和數量</h3><div class="grid3">
 ${field('s-pm1', '會費優惠價', `<input class="input" id="s-pm1" type="number" min="0" value="${s.price_member}">`)}${field('s-pg', '預購價（沒有優惠代碼時）', `<input class="input" id="s-pg" type="number" min="0" value="${s.price_general}">`)}${field('s-fee', '寄送運費（每筆）', `<input class="input" id="s-fee" type="number" min="0" value="${s.shipping_fee}">`)}
 ${field('s-th', '成團門檻（條）', `<input class="input" id="s-th" type="number" min="0" value="${s.threshold}">`)}${field('s-max', '每筆最多幾條', `<input class="input" id="s-max" type="number" min="1" max="200" placeholder="不限" value="${s.max_qty_per_order == null ? '' : s.max_qty_per_order}">`, '空白＝不限（系統另有每筆 200 條的保險上限）')}</div>
@@ -799,29 +857,21 @@ ${sw('s-mem', s.member_price_enabled, '提供會費優惠價', '關掉後下單�
 ${field('s-ppct', '付款條數到門檻的幾 % 才顯示進度條', `<input class="input" id="s-ppct" type="number" min="0" max="100" value="${s.progress_min_pct}">`, '開賣第一天的「0／300」反而讓人猶豫；0＝一開始就顯示')}</div>
 <div class="cardx"><h3>優惠代碼</h3><p class="sub">同學輸入代碼後，預購價改用「代碼價」、會費優惠價改用「代碼會費價」（代碼會費價空白＝會費優惠價不受代碼影響）。代碼空白＝不用代碼。代碼只能在送出訂單前輸入，訂單成立後不能補（12/15 關掉補輸入）。</p><div class="grid3">
 ${field('s-pc', '代碼', `<input class="input" id="s-pc" maxlength="30" autocapitalize="characters" spellcheck="false" value="${GS.esc(s.promo_code || '')}" placeholder="例如 NCCUSA27">`, '英文字母、數字、- 和 _；大小寫、空白、全形都會自動整理')}${field('s-pp', '代碼價（預購價）', `<input class="input" id="s-pp" type="number" min="0" value="${s.promo_price == null ? '' : s.promo_price}">`)}${field('s-pmp', '代碼會費價', `<input class="input" id="s-pmp" type="number" min="0" value="${s.promo_member_price == null ? '' : s.promo_member_price}">`, '例如 390 → 340；空白＝不折')}${field('s-pu', '代碼失效時間（台北時間）', `<input class="input" id="s-pu" type="datetime-local" value="${toLocal(s.promo_until)}">`, '這一刻起不能用，例如填 12/28 00:00＝用到 12/27 23:59；空白＝不限')}</div></div>
-<div class="cardx"><h3>會費名單比對</h3><p class="sub">同學按「看訂單摘要」時，伺服器先比對會費名單（要過人機驗證），回傳只說符合或不符合。學號和姓名都對得上就是會費優惠價，領取時不用看學生證。</p><div class="grid3">
-${field('s-mmax', '一筆最多填幾位繳會費同學', `<input class="input" id="s-mmax" type="number" min="1" max="50" value="${s.max_members_per_order}">`)}${field('s-mph', '同一網路每小時最多比對幾位', `<input class="input" id="s-mph" type="number" min="1" max="200" value="${s.member_check_per_hour}">`, '學校 Wi-Fi 很多人共用一個對外網路；開賣當天如果有人被擋，可以調高')}</div>
-${sw('s-mrev', s.member_check_reveal, '逐位顯示誰符合', '關掉＝只說「幾位符合」，不說是誰（比較保護隱私，但打錯字的人不知道是誰錯）')}${sw('s-mcap', s.member_check_need_captcha, '沒通過人機驗證就不比對', '建議開著；Turnstile 還沒設定前，正式模式的會費優惠價都會比對不到')}</div>
 <div class="cardx"><h3>領取和付款方式</h3><div class="grid2"><div>${sw('s-pick', s.pickup_enabled, '到辦公室領取')}${sw('s-ship', s.ship_enabled, '7-11 寄送')}</div><div>${sw('s-tr', s.transfer_enabled, '轉帳')}${sw('s-cash', s.cash_enabled, '到辦公室付現金')}</div></div></div>
+<details class="adv"><summary>進階設定<span class="muted">（付款期限、自動取消、會費名單比對和匯入、防灌單；平常不用動）</span></summary>
 <div class="cardx"><h3>付款期限和自動取消</h3><div class="grid3">
 ${field('s-hold', '轉帳保留天數', `<input class="input" id="s-hold" type="number" min="1" max="30" value="${s.transfer_hold_days}">`, '下單後幾天內要轉帳')}${field('s-cw', '對帳工作天', `<input class="input" id="s-cw" type="number" min="1" max="30" value="${s.confirm_workdays}">`, '頁面寫「幾個工作天內確認」')}${field('s-grace', '自動取消前的緩衝（小時）', `<input class="input" id="s-grace" type="number" min="0" max="240" value="${s.auto_cancel_grace_hours}">`)}</div>
 ${sw('s-ac', s.auto_cancel, '逾期沒付款自動取消', '付款期限一到先寄提醒信；過了緩衝時間、而且匯入過涵蓋那段時間的郵局明細、沒有金額相同的待處理款項，才會取消')}
 <div class="grid2">${field('s-clw', '已回報但查不到款項：涵蓋回報後幾個工作天才列進「待取消」', `<input class="input" id="s-clw" type="number" min="1" max="30" value="${s.cancel_list_workdays}">`)}${field('s-hol', '國定假日（算工作天時跳過）', inp('s-hol', (s.holidays || []).join(', '), 'placeholder="2027-01-01, 2027-02-05"'), '日期用逗號分開')}</div>${sw('s-rep', s.report_sets_reported, '同學回報轉帳後改成「已回報」', '已回報的不會被自動取消（規格做法）；關掉＝露天電影院做法，只更新末五碼')}</div>
+<div class="cardx"><h3>會費名單比對</h3><p class="sub">同學按「看訂單摘要」時，伺服器先比對會費名單（要過人機驗證），回傳只說符合或不符合。學號和姓名都對得上就是會費優惠價，領取時不用看學生證。</p><div class="grid3">
+${field('s-mmax', '一筆最多填幾位繳會費同學', `<input class="input" id="s-mmax" type="number" min="1" max="50" value="${s.max_members_per_order}">`)}${field('s-mph', '同一網路每小時最多比對幾位', `<input class="input" id="s-mph" type="number" min="1" max="200" value="${s.member_check_per_hour}">`, '學校 Wi-Fi 很多人共用一個對外網路；開賣當天如果有人被擋，可以調高')}</div>
+${sw('s-mrev', s.member_check_reveal, '逐位顯示誰符合', '關掉＝只說「幾位符合」，不說是誰（比較保護隱私，但打錯字的人不知道是誰錯）')}${sw('s-mcap', s.member_check_need_captcha, '沒通過人機驗證就不比對', '建議開著；Turnstile 還沒設定前，正式模式的會費優惠價都會比對不到')}</div>
 <div class="cardx"><h3>頁面標「暫定」的項目</h3><p class="sub">勾起來的值，預購頁會在旁邊加「（暫定）」。</p>${[['preorder_open_at', '開放時間'], ['preorder_close_at', '截止時間'], ['ship_info_deadline', '寄送資料截止日'], ['pickup_from', '開始領取日']].map(([k, n]) => `<label class="switch"><input type="checkbox" data-prov="${k}"${prov.includes(k) ? ' checked' : ''}><span><b>${n}</b></span></label>`).join('')}</div>
 <div class="cardx"><h3>防灌單</h3><div class="grid2">${field('s-ip1', '同一網路每小時下單上限（有通過人機驗證）', `<input class="input" id="s-ip1" type="number" min="1" value="${s.order_ip_limit_per_hour}">`, '學校 Wi-Fi 很多人共用一個對外網路，不要設太低')}${field('s-ip2', '沒通過人機驗證的上限', `<input class="input" id="s-ip2" type="number" min="1" value="${s.order_ip_limit_unverified}">`)}</div></div>
 <div class="cardx"><h3>會費名單</h3><p class="sub">目前有 ${ov.members_loaded} 位繳會費同學的雜湊值。名單在會長電腦上用 tools/member_hash.py 轉成雜湊 JSON 後從這裡匯入；名單原文和金鑰都不會上傳。</p>
 <div class="grid3">${field('mh-term', '學期', inp('mh-term', '115-1', 'maxlength="20"'))}<div class="f"><span class="lab">匯入方式</span>${sw('mh-rep', false, '取代舊名單', '刪掉這次名單裡沒有、而且還沒用過的舊資料')}</div><div class="f"><span class="lab">檔案</span><input type="file" id="mh-file" accept=".json,application/json"></div></div></div>
-<div class="cardx"><h3>測試模式</h3><p class="sub">開著的時候，所有新訂單都是測試訂單、可以模擬付款、預購頁上方會標「試營運」。正式開賣前：先清掉測試訂單，再關掉這裡。</p>${sw('s-test', s.test_mode, '測試模式')}
-${s.test_mode && ov.test_orders ? `<button type="button" class="btn-s danger" id="s-purge" style="margin-top:6px">清掉全部測試訂單（${ov.test_orders} 筆）</button>` : ''}
-${s.test_mode && s.tester_key ? `<p class="small" style="margin-top:10px"><b>開賣前測試連結</b>（只給幹部，不要公開）：開賣時間前，一般人看到的是倒數、不能下單；用這個連結打開的手機或電腦可以下測試單。</p>
-<p class="mono small" id="s-tester" style="word-break:break-all">${e(preorderUrl())}?tester=${e(encodeURIComponent(s.tester_key))}</p><button type="button" class="btn-s ghost" id="s-tester-copy">複製連結</button>` : ''}</div>
+</details>
 <div class="savebar"><span class="msg" id="s-msg"></span><button type="button" class="btn-s" id="s-save">儲存</button></div>`;
-    $$('[data-stage]').forEach((b) => b.addEventListener('click', async () => {
-      const k = b.dataset.stage, on = b.dataset.on === '1';
-      const title = on ? (k === 'arrived' ? '標成到貨（會寄到貨通知給已付款的訂單，寄出的信收不回來）' : '標成製作中（會寄「已達成團門檻、確定製作」通知信給已付款的訂單，寄出的信收不回來）') : (k === 'arrived' ? '撤回到貨' : '撤回製作中');   // 12/16 會長：製作中也要提醒會寄信
-      const a = await askReason(title, on ? (k === 'arrived' ? '廠商交貨' : '已向廠商下單') : '標錯了');
-      if (a) await busy(b, async () => { const r = await call('gs_admin_set_stage', { p_stage: k, p_on: on, p_reason: a.reason }); toast(r.mails ? `已標記，排了 ${r.mails} 封${k === 'arrived' ? '到貨通知' : '確定製作通知'}` : '已標記'); route(); });
-    }));
     $('#mh-file').addEventListener('change', async (ev) => {
       const f = ev.target.files[0]; if (!f) return;
       let rows; try { rows = JSON.parse(await f.text()); if (!Array.isArray(rows)) rows = rows.rows; } catch (er) { GS.say('讀不懂這個檔案，請用 tools/member_hash.py 產生的 JSON'); return; }
@@ -831,7 +881,8 @@ ${s.test_mode && s.tester_key ? `<p class="small" style="margin-top:10px"><b>開
     });
     const pg = $('#s-purge'); if (pg) pg.addEventListener('click', () => purgeTest(pg));
     const tc = $('#s-tester-copy'); if (tc) tc.addEventListener('click', () => GS.copy($('#s-tester').textContent, tc));
-    $('#s-save').addEventListener('click', async (ev) => {
+    // 12/17：算出改了哪些設定（儲存和「還沒儲存」提示共用）
+    const diff = () => {
       const n = (id) => Number(val(id));
       const want = {
         sales_state: ($('input[name=ss]:checked') || {}).value, preorder_open_at: fromLocal(val('s-open')), preorder_close_at: fromLocal(val('s-close')), pause_message: val('s-pm'),
@@ -847,16 +898,48 @@ ${s.test_mode && s.tester_key ? `<p class="small" style="margin-top:10px"><b>開
       const p = {};
       Object.keys(want).forEach((k) => {
         const a = want[k], b = s[k];
-        const same = k.endsWith('_at') || k === 'promo_until' ? (a ? new Date(a).getTime() : null) === (b ? new Date(b).getTime() : null) : JSON.stringify(a) === JSON.stringify(b == null ? '' : b) || (Array.isArray(a) && JSON.stringify([...a].sort()) === JSON.stringify([...(b || [])].sort()));
+        const blank = (x) => x == null || x === '';   // 12/17：空白和 null 當成一樣（之前每次儲存都會多存一次「每筆上限」）
+        const same = (blank(a) && blank(b)) || (k.endsWith('_at') || k === 'promo_until' ? (a ? new Date(a).getTime() : null) === (b ? new Date(b).getTime() : null) : JSON.stringify(a) === JSON.stringify(b == null ? '' : b) || (Array.isArray(a) && JSON.stringify([...a].sort()) === JSON.stringify([...(b || [])].sort())));
         if (!same) p[k] = a;
       });
+      return p;
+    };
+    const SNAME = { sales_state: '開賣狀態', preorder_open_at: '開放時間', preorder_close_at: '截止時間', pause_message: '暫停說明', price_member: '會費優惠價', price_general: '預購價', shipping_fee: '運費',
+      threshold: '成團門檻', max_qty_per_order: '每筆上限', promo_code: '代碼', promo_price: '代碼價', promo_member_price: '代碼會費價', promo_until: '代碼失效時間', member_price_enabled: '提供會費優惠價',
+      show_progress: '公開成團進度', pickup_enabled: '辦公室領取', ship_enabled: '7-11 寄送', transfer_enabled: '轉帳', cash_enabled: '付現金', test_mode: '測試模式' };
+    const mark = () => {
+      const p = diff(), ks = Object.keys(p);
+      A.dirty = ks.length > 0;
+      $('#s-msg').innerHTML = ks.length ? `<b class="dirty-n">有 ${ks.length} 項改了還沒儲存</b>：${e(ks.map((k) => SNAME[k] || '進階設定').filter((x, i, a) => a.indexOf(x) === i).join('、'))}` : '';
+    };
+    $$('input, select, textarea', m).forEach((x) => { x.addEventListener('input', mark); x.addEventListener('change', mark); });   // 只綁這頁的欄位（#main 會換頁重用）
+    $('#s-save').addEventListener('click', async (ev) => {
+      const p = diff();
       if (!Object.keys(p).length) { $('#s-msg').textContent = '沒有改動'; return; }
       if ('test_mode' in p && !p.test_mode && !(await GS.ask('關掉測試模式後，新訂單就是正式訂單、會真的收錢。確定要關？', '關掉測試模式'))) return;
       if ('test_mode' in p && p.test_mode && !(await GS.ask('打開測試模式後，新訂單都會變成測試訂單（正式開賣期間不要開）。確定？', '打開'))) return;
       const a = await askReason(`儲存 ${Object.keys(p).length} 項設定`, '');
       if (!a) return;
-      await busy(ev.target, async () => { A.settings = await call('gs_admin_update_settings', { p, p_reason: a.reason }); A.ov = null; toast('已儲存'); route(); });
+      await busy(ev.target, async () => { A.settings = await call('gs_admin_update_settings', { p, p_reason: a.reason }); A.ov = null; A.dirty = false; toast('已儲存'); route(); });
     });
+  }
+
+  // ---------- 出貨進度（12/17 從開賣設定搬出來：按下去會寄信給所有已付款的同學，和一般設定分開）----------
+  async function vStage(m) {
+    const s = A.settings = await call('gs_admin_get_settings');
+    const ov = A.ov = await call('gs_admin_overview');
+    const paid = ((ov.by_status || {}).paid || {}).orders || 0;
+    const stg = (k, label, on) => `<div class="stg"><span><b>${label}</b><span class="sub">${on ? '已標記：' + GS.dt(on) : '還沒標記'}</span></span><button type="button" class="btn-s${on ? ' quiet' : ''}" data-stage="${k}" data-on="${on ? '0' : '1'}">${on ? '撤回' : '標記'}</button></div>`;
+    m.innerHTML = page('出貨進度', '同學訂單頁的進度條是「確認訂單 → 已付款 → 製作中 → 待取貨」。付款是每筆訂單自己的；製作中和到貨是全部訂單一起，在這裡按。') + `
+<div class="cardx warn-card"><p><b>按「標記」會寄信給所有已付款的訂單（目前 ${paid} 筆），寄出的信收不回來。</b>標製作中寄「已達成團門檻、確定製作」，標到貨寄到貨通知。${s.test_mode ? '測試模式開著：只寄測試訂單，而且只寄給寄信頁的測試名單。' : ''}</p></div>
+<div class="cardx"><h3>現在</h3><p class="sub">已付款 ${ov.paid_qty} 條／成團門檻 ${ov.threshold} 條</p>
+${stg('producing', '製作中（已向廠商下單）', s.producing_at)}${stg('arrived', '到貨（開放領取、開始寄送）', s.arrived_at)}</div>`;
+    $$('[data-stage]').forEach((b) => b.addEventListener('click', async () => {
+      const k = b.dataset.stage, on = b.dataset.on === '1';
+      const title = on ? (k === 'arrived' ? '標成到貨（會寄到貨通知給已付款的訂單，寄出的信收不回來）' : '標成製作中（會寄「已達成團門檻、確定製作」通知信給已付款的訂單，寄出的信收不回來）') : (k === 'arrived' ? '撤回到貨' : '撤回製作中');   // 12/16 會長：製作中也要提醒會寄信
+      const a = await askReason(title, on ? (k === 'arrived' ? '廠商交貨' : '已向廠商下單') : '標錯了');
+      if (a) await busy(b, async () => { const r = await call('gs_admin_set_stage', { p_stage: k, p_on: on, p_reason: a.reason }); toast(r.mails ? `已標記，排了 ${r.mails} 封${k === 'arrived' ? '到貨通知' : '確定製作通知'}` : '已標記'); route(); });
+    }));
   }
 
   // ---------- 收款和領取 ----------
@@ -869,9 +952,9 @@ ${field('m-bn', '銀行', inp('m-bn', s.bank_name, 'maxlength="40"'))}${field('m
 ${field('m-an', '帳號', inp('m-an', s.account_no, 'maxlength="20" inputmode="numeric" autocomplete="off"'), '郵局 14 碼，只填數字')}${field('m-am', '戶名', inp('m-am', s.account_name, 'maxlength="60"'))}</div>
 ${field('m-ci', '聯絡方式（顯示在頁面）', inp('m-ci', s.contact_info, 'maxlength="200"'))}</div>
 <div class="cardx"><h3>領取</h3><div class="grid2">${field('m-pf', '開始領取日', `<input class="input" id="m-pf" type="date" value="${e(s.pickup_from || '')}">`)}<div></div></div>
-${field('m-pi', '領取方式的說明（下單頁）', area('m-pi', ct.pickup_info, `rows="2" maxlength="500" placeholder="留空就用預設：預計 2/15（一）起，帶領取碼來拿。"`), '時間、地點有變就改這裡')}</div>
+${field('m-pi', '領取方式的說明（下單頁）', area('m-pi', ct.pickup_info, `rows="2" maxlength="500" placeholder="留空就用預設：${e(GS.Info ? GS.Info.pickupText(s) : '')}，帶領取碼來拿；領取地點會在到貨通知寫清楚。"`), '時間、地點有變就改這裡')}</div>
 <div class="cardx"><h3>寄送</h3><div class="grid2">${field('m-sd', '寄送資料確認截止日', `<input class="input" id="m-sd" type="date" value="${e(s.ship_info_deadline || '')}">`, '這天之後同學不能自己改門市')}${field('m-dp', '個資刪除期限', `<input class="input" id="m-dp" type="date" value="${e(s.data_purge_by || '')}">`)}</div>
-${field('m-si', '寄送方式的說明（下單頁）', area('m-si', ct.ship_info, 'rows="2" maxlength="500" placeholder="留空就用預設：寒假寄出。"'))}</div>
+${field('m-si', '寄送方式的說明（下單頁）', area('m-si', ct.ship_info, `rows="2" maxlength="500" placeholder="留空就用預設：${e(GS.Info ? GS.Info.shipText(s) : '')}。"`))}</div>
 <div class="cardx"><h3>到辦公室付現金</h3>${field('m-ci2', '現金付款的說明（下單頁）', area('m-ci2', ct.cash_info, 'rows="2" maxlength="500" placeholder="留空就用預設：{時段}，預購截止前付清。"'), '寫 {時段} 會自動換成最近兩個繳費時段；時段在「現金」頁新增或修改')}
 <p class="small muted" style="margin-top:8px">要暫停現金付款：到「開賣設定」關掉「到辦公室付現金」。</p></div>
 <div class="savebar"><span class="msg" id="m-msg"></span><button type="button" class="btn-s" id="m-save">儲存</button></div>`;
@@ -897,7 +980,7 @@ ${field('m-si', '寄送方式的說明（下單頁）', area('m-si', ct.ship_inf
   // 留空＝用預設文字（預設是 assets/config.js 和頁面程式裡的文字）
   const D = JSON.parse(JSON.stringify({ product: C.product, seller: C.seller, pending: C.pending, survey: C.survey, texts: C.texts }));
   // 12/8 23:03 會長：價格區和表單的文字要可以在後台調整
-  const TF = [['general', '390 的叫法'], ['member', '340 的叫法'], ['marketLabel', '市價那一列的標題'], ['marketPrice', '市價金額（填「無」就不顯示這一列）'], ['marketNote', '市價後面的說明'], ['marketStrike', '市價劃線（「是」＝劃線，「否」＝不劃線）'],
+  const TF = [['general', '一般預購價的名稱'], ['member', '會費優惠價的名稱'], ['marketLabel', '市價那一列的標題'], ['marketPrice', '市價金額（填「無」就不顯示這一列）'], ['marketNote', '市價後面的說明'], ['marketStrike', '市價劃線（「是」＝劃線，「否」＝不劃線）'],
     ['generalNote', '優惠價那一列的說明'], ['memberNote', '會費優惠價那一列的說明'], ['shipNote', '價格下面的運費說明'], ['heroMemberNote', '第一屏價格旁邊的小字'], ['formMember', '表單：會費優惠價旁邊的說明'], ['formMemberInfoLabel', '表單：「怎麼算有繳會費」那一行的開頭'], ['formMemberRule', '表單：怎麼填的說明'], ['formNoMember', '表單：不提供會費優惠價時的說明']];
   const TF_AREA = ['formMember', 'formMemberRule', 'formNoMember', 'memberNote'];
   const PF = [['name', '正式品名'], ['style', '款式'], ['styleNote', '款式補充'], ['size', '尺寸'], ['material', '材質'], ['embroidery', '刺繡方式'], ['origin', '產地'], ['care', '洗滌和保養'], ['license', '校徽授權'], ['imageNote', '示意圖說明（寫進預購須知）']];
@@ -1142,7 +1225,7 @@ ${retry ? '<button type="button" class="btn-s ghost" id="ml-retry" style="margin
     });
   }
 
-  const VIEWS = { home: vHome, orders: vOrders, pickup: vPickup, recon: vRecon, cash: vCash, ship: vShip, cancel: vCancel, quota: vQuota, mail: vMail, sales: vSales, content: vContent, money: vMoney, staff: vStaff, log: vLog };
+  const VIEWS = { stage: vStage, home: vHome, orders: vOrders, pickup: vPickup, recon: vRecon, cash: vCash, ship: vShip, cancel: vCancel, quota: vQuota, mail: vMail, sales: vSales, content: vContent, money: vMoney, staff: vStaff, log: vLog };
 
   // ---------- 開始 ----------
   $('#logout').addEventListener('click', logout);
