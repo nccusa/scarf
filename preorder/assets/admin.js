@@ -13,7 +13,7 @@
     paid: ['picked_up', 'shipped', 'refunded', 'pending'], picked_up: ['paid', 'refunded'],
     shipped: ['returned', 'paid', 'refunded'], returned: ['shipped', 'picked_up', 'refunded'], cancelled: [], refunded: [],
   };
-  const MCHK = { none: '', matched: '會費優惠價', manual: '會費優惠價（人工）', not_found: '會費名單比對不到', used: '學號額度已用', ship: '寄送不適用會費優惠價（12/8 以前）', unverified: '沒過人機驗證，沒比對', limited: '比對次數超過上限，沒比對', transferred: '額度已轉給本人' };
+  const MCHK = { none: '', matched: '會費優惠價', manual: '會費優惠價（人工）', not_found: '會費名單比對不到', used: '學號額度已用', ship: '寄送不適用會費優惠價（12/8 以前）', unverified: '沒過人機驗證，沒比對', limited: '比對次數超過上限，沒比對', transferred: '額度已轉給本人', naiwa: '奶娃價' };
   const FLAG = { members5: '填 5 位以上繳會費同學', fail_half: '會費名單比對失敗超過一半', src_burst: '同一來源比對很多次', unpaid_report: '回報後查不到款項' };
   const METHOD = { memo: '對帳：備註有訂單編號', last5: '對帳：末五碼和金額', manual: '人工入帳', cash: '現金', test: '測試模擬付款', gift: '贈送' };
   // 12/17 會長「後台很難閱讀」：選單照什麼時候用分三組（每天、2 月出貨、設定好就不動的）
@@ -31,6 +31,7 @@
     ['cash', '現金', ['admin', 'finance']],   // 現金收款關著時不放在選單（網址 #cash 還是打得開）
     ['#', '設定'],
     ['sales', '開賣設定', ['admin']],
+    ['naiwa', '奶娃價', ['admin']],   // v17（12/18 會長）
     ['content', '頁面內容', ['admin']],
     ['money', '收款和領取', ['admin']],
     ['mail', '寄信', ['admin']],
@@ -942,6 +943,69 @@ ${stg('producing', '製作中（已向廠商下單）', s.producing_at)}${stg('a
     }));
   }
 
+  // ---------- 奶娃價（v17，12/18 會長）----------
+  // 名單上的人在預購頁左上角的學生會標誌連按 5 下 → 學號＋姓名對上這裡的名單 → 解鎖奶娃價。奶娃價只存在資料庫，網頁程式裡沒有
+  function parseNaiwa(text) {
+    const rows = [], bad = [];
+    String(text || '').split(/\r?\n/).forEach((ln) => {
+      const t = ln.trim(); if (!t) return;
+      let parts = t.split(/\t|,|，/).map((x) => x.trim()).filter(Boolean);
+      if (parts.length < 2) parts = t.split(/\s+/);
+      const [sid, name, ...rest] = parts;
+      if (/學號/.test(sid || '')) return;   // 從試算表貼上時的標題列
+      if (!sid || !name) { bad.push(t); return; }
+      rows.push({ sid, name, note: rest.join(' ') || null });
+    });
+    return { rows, bad };
+  }
+  async function vNaiwa(m) {
+    const g = await call('gs_admin_naiwa_get');
+    const used = g.members.filter((x) => x.used > 0).length;
+    const state = g.open ? '現在奶娃通道可以解鎖' : g.enabled ? '已打開，但已經過了「用到什麼時候」' : '關著：奶娃通道會說「奶娃價目前沒有開放」';
+    m.innerHTML = page('奶娃價', '名單上的人在預購頁左上角的學生會標誌連按 5 下，輸入學號和姓名，對上下面的名單就能用奶娃價。奶娃價只存在資料庫，對上名單才會回傳，網頁程式裡沒有這個數字。') + `
+<div class="cardx"><h3>設定</h3>
+${sw('cr-on', g.enabled, '開放奶娃價', state)}
+<div class="grid2">
+${field('cr-price', '奶娃價（每條）', `<input class="input" id="cr-price" type="number" inputmode="numeric" min="1" value="${g.price == null ? '' : e(g.price)}">`, '只有對上名單的人看得到；改了以後，已經下的訂單不變')}
+${field('cr-qty', '每人幾條', `<input class="input" id="cr-qty" type="number" inputmode="numeric" min="1" max="20" value="${e(g.qty)}">`, '取消、退款的訂單會把條數還回去')}
+${field('cr-until', '用到什麼時候', `<input class="input" id="cr-until" type="datetime-local" value="${e(toLocal(g.until))}">`, `留空＝跟預購截止一樣（${g.close_at ? e(GS.dt(g.close_at)) : '還沒設'}）`)}
+</div>
+<div class="savebar"><span class="msg" id="cr-msg"></span><button type="button" class="btn-s" id="cr-save">儲存</button></div></div>
+<div class="cardx"><h3>上傳奶娃名單（現在 ${g.members.length} 位${g.members.length ? `，${used} 位用過，共 ${g.items} 條` : ''}）</h3>
+<p class="sub">一行一位：學號、姓名、備註（備註可以不填）。逗號、Tab、空白隔開都可以，從試算表複製兩三欄直接貼上也行。</p>
+<textarea class="input" id="cr-list" rows="6" spellcheck="false" placeholder="學號,姓名,備註"></textarea>
+<label class="check" style="margin-top:8px"><input type="checkbox" id="cr-replace"><span>整份換成這一份（不在這份裡的人從名單拿掉；他們已經下的訂單不受影響）</span></label>
+<div class="savebar"><span class="msg" id="cr-lmsg"></span><button type="button" class="btn-s" id="cr-up">存進名單</button></div></div>
+<div class="cardx"><h3>名單上的人</h3>
+${g.members.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>學號</th><th>姓名</th><th class="hide-m">備註</th><th class="r">用了幾條</th><th class="hide-m">訂單</th><th></th></tr></thead><tbody>
+${g.members.map((x) => `<tr><td class="num">${e(x.sid)}</td><td>${e(x.name)}</td><td class="hide-m">${e(x.note || '')}</td><td class="r">${x.used}／${g.qty}</td><td class="hide-m small">${e((x.orders || []).join('、'))}</td><td class="r"><button type="button" class="linkbtn" data-naiwa-rm="${e(x.sid)}" data-nm="${e(x.name)}">拿掉</button></td></tr>`).join('')}
+</tbody></table></div>` : '<p class="small muted">名單還是空的。</p>'}</div>`;
+    $('#cr-save').addEventListener('click', async (ev) => {
+      const p = {}, price = val('cr-price'), qty = val('cr-qty'), until = val('cr-until') ? fromLocal(val('cr-until')) : '';
+      if (val('cr-on') !== g.enabled) p.enabled = val('cr-on');
+      if (String(price || '') !== String(g.price == null ? '' : g.price)) p.price = price === '' ? '' : Number(price);
+      if (Number(qty) !== g.qty) p.qty = Number(qty);
+      if ((until || '') !== (g.until ? fromLocal(toLocal(g.until)) : '')) p.until = until;
+      if (!Object.keys(p).length) { $('#cr-msg').textContent = '沒有改動'; return; }
+      if (p.enabled && !(price > 0)) { $('#cr-msg').textContent = '要先填奶娃價才能打開'; return; }
+      const a = await askReason(p.enabled === true ? '打開奶娃價（名單上的人就能解鎖）' : p.enabled === false ? '關掉奶娃價（已經下的訂單不受影響）' : '儲存奶娃價設定', '設定奶娃價');
+      if (a) await busy(ev.currentTarget, async () => { await call('gs_admin_naiwa_save', { p, p_reason: a.reason }); toast('已儲存'); vNaiwa(m); });
+    });
+    $('#cr-up').addEventListener('click', async (ev) => {
+      const { rows, bad } = parseNaiwa(val('cr-list'));
+      if (bad.length) { $('#cr-lmsg').textContent = `這幾行少了學號或姓名：${bad.slice(0, 3).join('、')}`; return; }
+      if (!rows.length) { $('#cr-lmsg').textContent = '先貼上名單'; return; }
+      const rep = val('cr-replace');
+      const gone = rep ? g.members.filter((x) => !rows.some((r) => String(r.sid).normalize('NFKC').replace(/\s/g, '').toUpperCase() === x.sid)).length : 0;
+      const a = await askReason(rep ? `名單換成這 ${rows.length} 位${gone ? `（會拿掉 ${gone} 位）` : ''}` : `把這 ${rows.length} 位存進名單（已經在名單上的更新姓名和備註）`, '上傳奶娃名單');
+      if (a) await busy(ev.currentTarget, async () => { const r = await call('gs_admin_naiwa_set_list', { p: { rows, replace: !!rep }, p_reason: a.reason }); toast(`存了 ${r.saved} 位${r.removed ? `，拿掉 ${r.removed} 位` : ''}`); vNaiwa(m); });
+    });
+    $$('[data-naiwa-rm]').forEach((b) => b.addEventListener('click', async () => {
+      const a = await askReason(`把 ${b.dataset.nm} 從奶娃名單拿掉（已經下的訂單不受影響）`, '不在名單上了');
+      if (a) await busy(b, async () => { await call('gs_admin_naiwa_remove', { p_sid: b.dataset.naiwaRm, p_reason: a.reason }); toast('已拿掉'); vNaiwa(m); });
+    }));
+  }
+
   // ---------- 收款和領取 ----------
   async function vMoney(m) {
     const s = A.settings = await call('gs_admin_get_settings');
@@ -1225,7 +1289,7 @@ ${retry ? '<button type="button" class="btn-s ghost" id="ml-retry" style="margin
     });
   }
 
-  const VIEWS = { stage: vStage, home: vHome, orders: vOrders, pickup: vPickup, recon: vRecon, cash: vCash, ship: vShip, cancel: vCancel, quota: vQuota, mail: vMail, sales: vSales, content: vContent, money: vMoney, staff: vStaff, log: vLog };
+  const VIEWS = { naiwa: vNaiwa, stage: vStage, home: vHome, orders: vOrders, pickup: vPickup, recon: vRecon, cash: vCash, ship: vShip, cancel: vCancel, quota: vQuota, mail: vMail, sales: vSales, content: vContent, money: vMoney, staff: vStaff, log: vLog };
 
   // ---------- 開始 ----------
   $('#logout').addEventListener('click', logout);

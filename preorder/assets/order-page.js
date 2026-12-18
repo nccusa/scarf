@@ -96,15 +96,17 @@ ${known.length ? `<p class="small" style="margin-top:24px">這台裝置下過的
   function itemLines(o) {
     const groups = [];
     (o.items || []).forEach((it) => {
-      const k = (it.is_member_price ? 'm' : 'g') + it.unit_price;
+      const naiwa = it.member_check === 'naiwa';   // v17 奶娃價
+      const k = (naiwa ? 'c' : it.is_member_price ? 'm' : 'g') + it.unit_price;
       let gx = groups.find((x) => x.k === k);
-      if (!gx) { gx = { k, mem: !!it.is_member_price, price: it.unit_price, n: 0, why: [] }; groups.push(gx); }
+      if (!gx) { gx = { k, mem: !!it.is_member_price, naiwa, price: it.unit_price, n: 0, why: [] }; groups.push(gx); }
       gx.n += 1;
       const w = it.member_check && it.member_check !== 'matched' && it.member_check !== 'none' ? memberWhy(it) : '';
       if (w) gx.why.push(`第 ${it.seq} 條：${w}`);
     });
-    groups.sort((a, b) => (a.mem === b.mem ? 0 : a.mem ? -1 : 1));
-    const rows = groups.map((gx) => `<li><span>${o.is_gift ? '學生會贈送' : `${e(GS.pn(gx.mem ? 'member' : 'general'))} ${GS.money(gx.price)}`} × ${gx.n}${gx.why.map((w) => `<span class="why">${e(w)}</span>`).join('')}</span><span class="num">${GS.money(gx.price * gx.n)}</span></li>`);
+    const rank = (x) => (x.mem ? 0 : x.naiwa ? 2 : 1);
+    groups.sort((a, b) => rank(a) - rank(b));
+    const rows = groups.map((gx) => `<li><span>${o.is_gift ? '學生會贈送' : `${gx.naiwa ? '奶娃價' : e(GS.pn(gx.mem ? 'member' : 'general'))} ${GS.money(gx.price)}`} × ${gx.n}${gx.why.map((w) => `<span class="why">${e(w)}</span>`).join('')}</span><span class="num">${GS.money(gx.price * gx.n)}</span></li>`);
     if (o.promo && !o.is_gift) rows.push(`<li><span>早鳥優惠代碼</span><span>${o.promo.code ? '已套用' : '未使用'}</span></li>`);
     rows.push(o.delivery === 'ship' ? `<li><span>運費</span><span class="num">${GS.money(o.shipping_fee || 0)}</span></li>` : '<li><span>運費</span><span>免運費</span></li>');
     return rows.join('');

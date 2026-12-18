@@ -60,13 +60,20 @@
       setTimeout(() => tween(now, lp, np, 900), 450);
     }
   }
+  // v17（12/18 會長）：奶娃價解鎖後，三個「一般預購價」的位置改叫「奶娃價」，原本的價格劃掉、跳到奶娃價（同一個動畫）
+  const relabel = (el, naiwaOn) => { const lab = el && el.previousElementSibling; if (lab && lab.dataset.pn) lab.textContent = naiwaOn ? '奶娃價' : GS.pn(lab.dataset.pn); };
   function paintGen(anim) {
-    const on = O.promoOk();
-    ['#m-gen', '#mp-gen', '#pp-gen'].forEach((k) => paintOne(k, O.listPrice(), O.genPrice(), on, anim));
+    const on = O.promoOk(), cr = O.naiwa;
+    ['#m-gen', '#mp-gen', '#pp-gen'].forEach((k) => {
+      relabel($(k), !!cr);
+      if (cr) paintOne(k, O.genPrice(), cr.price, true, anim); else paintOne(k, O.listPrice(), O.genPrice(), on, anim);
+    });
     ['#m-mem', '#mp-mem', '#pp-mem'].forEach((k) => paintOne(k, O.memList(), O.memPrice(), on && O.memPromo(), anim));
     fit();
   }
   document.addEventListener('gs:promo', (ev) => paintGen(!!(ev.detail && ev.detail.on)));
+  document.addEventListener('gs:naiwa', (ev) => paintGen(!!(ev.detail && ev.detail.anim)));
+  document.addEventListener('gs:content', () => { if (O.naiwa) paintGen(false); });   // 後台內容讀到後價格叫法會被重設
   // 按「看訂單摘要」時，還沒套代碼、而且有幾條是預購價：跳出視窗，可以輸入代碼或「忍痛放棄」（12/13 范魁）
   function promoAsk() {
     return new Promise((res) => {
@@ -104,7 +111,7 @@
   // ---------- 下單 ----------
   O.onChange((x) => {
     $('#mb-amt').textContent = GS.money(x.total);
-    $('#mb-note').textContent = x.nMem ? `${GS.pn('member')} ${x.nMem} 條${x.qty - x.nMem ? `・${GS.pn('general')} ${x.qty - x.nMem} 條` : ''}` : `訂單金額・${x.qty} 條`;   // 12/16 范魁：「預估金額」統一叫「訂單金額」
+    $('#mb-note').textContent = x.nMem || x.nNaiwa ? [x.nNaiwa ? `奶娃價 ${x.nNaiwa} 條` : '', x.nMem ? `${GS.pn('member')} ${x.nMem} 條` : '', x.nGen ? `${GS.pn('general')} ${x.nGen} 條` : ''].filter(Boolean).join('・') : `訂單金額・${x.qty} 條`;   // 12/16 范魁：「預估金額」統一叫「訂單金額」
     $('#mb-detail').innerHTML = `<ul>${x.lines.map(([a, b]) => `<li><span>${e(a)}</span><span class="num">${e(b)}</span></li>`).join('')}<li class="tot"><span>訂單金額</span><span class="num">${GS.money(x.total)}</span></li></ul>${x.note ? `<p>${e(x.note)}</p>` : ''}`;
   });
   O.init().then((cat) => {

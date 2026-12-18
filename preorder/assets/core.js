@@ -155,6 +155,22 @@
   }
   const maxQty = () => g('max_qty_per_order', null) || HARD_MAX;
   const memMax = () => Math.max(1, Math.min(50, Number(g('max_members_per_order', 10)) || 10));
+  // ---------- 奶娃價（v17，12/18 會長）----------
+  // 奶娃通道（naiwa.js）驗證過才有：{sid, name, price, left, qty, until}。奶娃價只存在資料庫，這裡的數字是驗證通過後伺服器回傳的。
+  // 一筆訂單裡奶娃價套在最後幾條（伺服器也是這樣算）；繳會費同學的會費優惠價從第 1 條開始填，兩邊不重疊。
+  // 這個分頁記學號姓名（sessionStorage gs_naiwa_v1），重新整理會再跟伺服器確認一次；關掉分頁就沒了。
+  const NAIWA = 'gs_naiwa_v1';
+  let naiwa = null;
+  const naiwaN = () => (naiwa ? Math.max(0, Math.min(naiwa.left, st.qty)) : 0);
+  const memRoom = () => Math.max(0, st.qty - naiwaN());
+  function setNaiwa(c, opts) {
+    naiwa = c && c.ok !== false && c.price ? { sid: c.sid, name: c.name, price: c.price, left: c.left, qty: c.qty, until: c.until } : null;
+    try { if (naiwa) sessionStorage.setItem(NAIWA, JSON.stringify({ sid: naiwa.sid, name: naiwa.name })); else sessionStorage.removeItem(NAIWA); } catch (x) { /* 無痕模式 */ }
+    if (naiwa && st.qty < Math.min(naiwa.left, maxQty()) && opts && opts.fill) st.qty = Math.min(naiwa.left, maxQty());
+    blocks('qty').forEach(R.qty); blocks('members').forEach(R.members); paintLive(); changed(true);
+    document.dispatchEvent(new CustomEvent('gs:naiwa', { detail: { on: !!naiwa, anim: !!(opts && opts.anim) } }));
+  }
+  const naiwaSaved = () => { try { return JSON.parse(sessionStorage.getItem(NAIWA) || 'null'); } catch (x) { return null; } };
   const memStash = [];   // 數量調低時收起來的繳會費同學
   // 填了學號和姓名的會員（同一個學號只算一次）
   function memberList() {
@@ -166,25 +182,28 @@
     });
   }
   // 伺服器比對結果只對「同一份訂單內容」有效；改了數量、會員或領取方式就要重新比對
-  const pcKeyNow = () => JSON.stringify([st.qty, st.delivery, memberUse() ? memberList().map((m) => [m.sid.trim().toUpperCase(), m.name.trim()]) : []]);
+  const pcKeyNow = () => JSON.stringify([st.qty, st.delivery, memberUse() ? memberList().slice(0, memRoom()).map((m) => [m.sid.trim().toUpperCase(), m.name.trim()]) : [], naiwaN()]);
   const pcValid = () => st.pc && st.pcKey === pcKeyNow();
   function estimate() {
     const gp = genPrice(), mp = memPrice(), fee = g('shipping_fee', 75);
     const ship = st.delivery === 'ship';
-    const list = memberUse() ? memberList().slice(0, st.qty) : [];
+    const list = memberUse() ? memberList().slice(0, memRoom()) : [];   // v17：奶娃價那幾條不算會費優惠價
     const filled = list.length;
     // 12/8 會長選「手機下方常駐金額列」：還沒比對時，先假設填的會員都符合（預估），看訂單摘要時才真的比對
     // v12：即時比對已經說「查不到／已經用過」的那幾位，先算預購價
     const liveBad = list.filter((m) => { const x = liveOf(m); return x && (x.state === 'nomatch' || x.state === 'used'); }).length;
     const pending = filled - liveBad > 0 && !pcValid() && list.some((m) => { const x = liveOf(m); return !x || x.state !== 'match'; });
-    const nMem = pcValid() ? st.pc.matched : filled - liveBad;
-    const sub = nMem * mp + (st.qty - nMem) * gp;
+    const nNaiwa = naiwaN(), cp = naiwa ? naiwa.price : 0;
+    const nMem = Math.min(pcValid() ? st.pc.matched : filled - liveBad, memRoom());
+    const nGen = st.qty - nMem - nNaiwa;
+    const sub = nMem * mp + nNaiwa * cp + nGen * gp;
     const lines = [];
+    if (nNaiwa) lines.push([`奶娃價 ${GS.money(cp)} × ${nNaiwa}`, GS.money(nNaiwa * cp)]);
     if (nMem) lines.push([`${GS.pn('member')}${promoOk() && memPromo() ? `（早鳥優惠）${GS.money(mp)}` : ' ' + GS.money(mp)} × ${nMem}`, GS.money(nMem * mp)]);
-    if (st.qty - nMem) lines.push([`${GS.pn('general')}${promoOk() ? `（早鳥優惠）${GS.money(gp)}` : ' ' + GS.money(gp)} × ${st.qty - nMem}`, GS.money((st.qty - nMem) * gp)]);
+    if (nGen) lines.push([`${GS.pn('general')}${promoOk() ? `（早鳥優惠）${GS.money(gp)}` : ' ' + GS.money(gp)} × ${nGen}`, GS.money(nGen * gp)]);
     if (ship) lines.push(['7-11 運費', GS.money(fee)]);
     const note = pending ? `填好學號和姓名就會比對${GS.pn('member')}，比對不到的那條算${GS.pn('general')}（每條多 ${GS.money(gp - mp)}）` : '';   // 12/14：有即時比對了，不寫「看摘要時才比對」
-    return { sub, fee: ship ? fee : 0, total: sub + (ship ? fee : 0), qty: st.qty, nMem, nGen: st.qty - nMem, filled, pending, lines, note, promo: promoOk(),
+    return { sub, fee: ship ? fee : 0, total: sub + (ship ? fee : 0), qty: st.qty, nMem, nGen, nNaiwa, filled, pending, lines, note, promo: promoOk(),
       text: lines.map((l) => l[0]).join('・') + (note ? '。' + note : '') };
   }
 
@@ -198,15 +217,22 @@
       const qi = el.querySelector('.qty-in');
       qi.addEventListener('change', () => setQty(parseInt(qi.value, 10) || 1));
       qi.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); qi.blur(); } });
+      // v17：奶娃價解鎖後，數量下面多一行（可以取消）
+      if (naiwa) {
+        const n = naiwaN(), more = naiwa.left - n;
+        el.insertAdjacentHTML('beforeend', `<div class="naiwa-chip"><span class="naiwa-tag">奶娃價</span><span class="naiwa-t">${e(naiwa.name)}，這筆${n === st.qty ? '' : `最後 `}${n} 條用奶娃價 <b class="num">${GS.money(naiwa.price)}</b>${more > 0 ? `<span class="small muted">（還可以再多 ${more} 條）</span>` : ''}</span><button type="button" class="linkbtn small" data-naiwa-off>不用奶娃價</button></div>`);
+        el.querySelector('[data-naiwa-off]').addEventListener('click', () => { setNaiwa(null); GS.track('naiwa_off'); });
+      }
     },
     // 會費優惠價：一列一位繳會費同學（學號＋姓名）。每位繳會費同學 1 條；幫別的會員一起買就再加一列。
     members(el) {
       const mp = GS.money(memPrice()), gp = GS.money(genPrice());
       if (!memberOn()) { const t = GS.tx('formNoMember', cat); el.innerHTML = t ? `<p class="small muted">${e(t)}</p>` : ''; return; }
       // 12/14 審查：數量調低時把多出來的同學先收起來（不刪），數量加回來再放回去；一筆最多幾位照後台設定（預設 10）
-      const room = Math.min(st.qty, memMax());
+      const room = Math.min(memRoom(), memMax());   // v17：扣掉奶娃價那幾條
       while (st.members.length > Math.max(1, room)) { const m = st.members.pop(); if (m.sid.trim() || m.name.trim()) memStash.push(m); }
       while (memStash.length && st.members.length < room) st.members.push(memStash.pop());
+      if (room <= 0) { el.innerHTML = `<p class="small muted naiwa-mem">這筆的 ${st.qty} 條都用奶娃價，不用填繳會費同學。</p>`; return; }
       const info = GS.Info && GS.Info.memberInfo();
       // 12/14 03:11 會長：不寫會費能少多少錢（不想讓大家拿會費去比差多少）
       const use = `<label class="check mem-use"><input type="checkbox" id="m-use"${st.memUse ? ' checked' : ''}><span><b>我有繳會費，要用${e(GS.pn('member'))}</b></span></label>`;
@@ -492,10 +518,11 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
       buyer_sid: st.notStudent ? null : (GS.normSid(fv('b-sid')) || null), not_student: !!st.notStudent,
       promo_code: promoOk() ? promo.code : undefined,
       items: Array.from({ length: st.qty }, (_, i) => {
-        const m = memberUse() ? memberList()[i] : null;
+        const m = memberUse() && i < memRoom() ? memberList()[i] : null;   // v17：最後幾條是奶娃價
         return m ? { member_sid: GS.normSid(m.sid), member_name: m.name.trim() } : {};
       }),
       shipment: ship ? { recipient_name: st.rSame ? fv('b-name') : fv('r-name'), recipient_phone: GS.normPhone(st.rSame ? fv('b-phone') : fv('r-phone')), store_id: GS.normStore(fv('r-store')), store_name: storeName() } : null,
+      naiwa: naiwa ? { sid: naiwa.sid, name: naiwa.name } : undefined,   // v17：伺服器再比對一次，對不上就不成立訂單
       ref: GS.ref || undefined,   // v8：從哪個連結進來（common.js 記在這台裝置 30 天）
     };
   }
@@ -631,7 +658,8 @@ ${cs.length ? `<div class="field cashpick"${st.pay === 'cash' ? '' : ' hidden'} 
 ${pcValid() ? `<h3 class="cf-h">會費名單比對</h3><div class="cf-pc">${memberResultHtml()}</div>` : ''}
 <h3 class="cf-h">訂單內容</h3>
 <dl class="cf-list">
-${row('數量', `${p.items.length} 條${x.nMem ? `（${e(GS.pn('member'))} ${x.nMem} 條）` : ''}${edit('qty', '數量')}`)}
+${row('數量', `${p.items.length} 條${x.nMem || x.nNaiwa ? `（${[x.nNaiwa ? `奶娃價 ${x.nNaiwa} 條` : '', x.nMem ? `${e(GS.pn('member'))} ${x.nMem} 條` : ''].filter(Boolean).join('、')}）` : ''}${edit('qty', '數量')}`)}
+${naiwa && x.nNaiwa ? row('奶娃價', `${e(naiwa.name)}（學號末四碼 <span class="num">${e(String(naiwa.sid).slice(-4))}</span>）`, `每人 ${naiwa.qty} 條，用過就不能再用；取消訂單會還回去。`) : ''}
 ${ship ? row('領取方式', `7-ELEVEN 超商取貨：<span class="sysf">${e(p.shipment.store_name)}</span>（${e(p.shipment.store_id)}）${edit('delivery', '領取方式')}`, [storeAddr(p.shipment.store_id), `收件人 ${e(p.shipment.recipient_name)}`, e(shipT)].filter(Boolean).join('<br>'))
         : row('領取方式', `學生會辦公室領取${edit('delivery', '領取方式')}`, e(pickupT))}
 ${row('付款', pay[0] + edit('pay', '付款'), pay[1])}
@@ -673,10 +701,10 @@ ${row('Email', `<span class="cf-mail">${e(p.email)}</span>`, '訂單確認信及
       if (fb) p.captcha_fallback = true;
       const r = await withCaptcha((t) => GS.api.createOrder(p, t), fb ? 1500 : undefined);
       GS.rememberToken(r.lookup_token);
-      try { localStorage.removeItem(DRAFT); } catch (x) { /* 無痕模式 */ }
+      try { localStorage.removeItem(DRAFT); sessionStorage.removeItem(NAIWA); } catch (x) { /* 無痕模式 */ }
       const x = estimate();
       // GA 的 purchase＝送出訂單（還沒付款）；實際收款看後台
-      GS.track('purchase', { currency: 'TWD', value: x.total, delivery: st.delivery, payment_type: st.pay, member_qty: x.nMem || 0,
+      GS.track('purchase', { currency: 'TWD', value: x.total, delivery: st.delivery, payment_type: st.pay, member_qty: x.nMem || 0, naiwa_qty: x.nNaiwa || 0,
         items: [{ item_name: '政大美式畢業領巾', quantity: x.qty }] });
       setTimeout(() => { location.href = 'order.html#t=' + r.lookup_token + '&new=1'; }, GS._ga ? 300 : 0);
     } catch (x) {
@@ -709,11 +737,12 @@ ${row('Email', `<span class="cf-mail">${e(p.email)}</span>`, '訂單確認信及
     get cat() { return cat; }, st, estimate, memberList, validate, payload, confirmHtml, submit, setQty, precheck, errCode,
     needsVerify, needVerify, canFallback, useFallback,   // 12/14 03:45、04:16
     promo, promoOk, applyPromo, clearPromo, genPrice, listPrice, memPrice, memList, memPromo, memberOn, promoEnd, normCode,   // v12
+    get naiwa() { return naiwa; }, setNaiwa, naiwaN, naiwaSaved,   // v17 奶娃價
     render(root) { Object.keys(R).forEach((k) => $$(`[data-block="${k}"]`, root).forEach(R[k])); },
     // 公用電腦：清掉草稿和這台裝置記住的訂單連結
     // 12/14：優惠代碼（gs_promo_v1）也一起清
     tester: () => tester,
-    clearLocal() { try { localStorage.removeItem(DRAFT); localStorage.removeItem('gs_tokens'); localStorage.removeItem(PROMO); localStorage.removeItem(TESTER); } catch (x) { /* 無痕模式 */ } promo.code = ''; promo.ok = false; memStash.length = 0; },
+    clearLocal() { try { localStorage.removeItem(DRAFT); localStorage.removeItem('gs_tokens'); localStorage.removeItem(PROMO); localStorage.removeItem(TESTER); sessionStorage.removeItem(NAIWA); } catch (x) { /* 無痕模式 */ } naiwa = null; promo.code = ''; promo.ok = false; memStash.length = 0; },
     onChange(fn) { subs.push(fn); },
     // 讀規則；回傳 catalog（讀不到時丟錯）
     init() {

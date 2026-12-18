@@ -261,3 +261,34 @@ html{scroll-padding-bottom:96px}
 
 /* 12/16 范魁：7-11「收件人就是訂購人」下面的說明 */
 .check .ck-sub{display:block;font-size:13.5px;line-height:1.65;color:var(--muted);margin-top:2px}
+/* v17（12/18 會長）：奶娃通道。輸入視窗跟早鳥代碼視窗同一個樣子；解鎖後奶娃從畫面下面探頭，價格用同一個劃線＋往下跳換成奶娃價
+   （16:52 會長：原本的藍底「已解鎖」章太醜） */
+dialog.naiwa-dlg{width:min(400px,92vw);background:#F7CB4A;color:var(--ink)}   /* 12/18 17:54 會長：奶娃黃底 */
+dialog.naiwa-dlg .input{background:var(--white)}
+dialog.naiwa-dlg .err{color:#8E1B12}
+.naiwa-dlg .naiwa-sub{font-size:15px;line-height:1.7;color:var(--ink);margin:6px 0 16px}
+.naiwa-dlg .field{margin-bottom:12px}
+.naiwa-dlg .naiwa-test{margin:10px 0 0;color:rgba(11,11,12,.62)}
+.naiwa{position:fixed;z-index:60;bottom:0;left:50%;width:400px;margin-left:-200px;pointer-events:none;overflow:hidden}
+.naiwa img{display:block;width:100%;height:auto;transform-origin:50% 100%;transform:translateY(102%);animation:naiwa-peek 3.1s cubic-bezier(.3,.7,.3,1) forwards}
+/* 跳出來：先衝過頭再落下（像跳了一下），停一下歪頭，再縮回去 */
+@keyframes naiwa-peek{
+  0%{transform:translateY(102%) scale(.96)}
+  13%{transform:translateY(6%) scale(1.04) rotate(-4deg)}
+  19%{transform:translateY(16%) scale(.99) rotate(-1deg)}
+  24%{transform:translateY(12%) scale(1) rotate(-2deg)}
+  50%{transform:translateY(12%) rotate(-2deg)}
+  57%{transform:translateY(10%) rotate(3deg)}
+  74%{transform:translateY(12%) rotate(2deg)}
+  100%{transform:translateY(102%) rotate(-2deg)}}
+@media (max-width:899px),(max-aspect-ratio:13/10){.naiwa{left:auto;right:4px;margin-left:0;width:240px}}
+/* 攝影棚裡的假人台換成奶娃：蓋在開場畫面上，跟畫面一樣鋪滿、置中 */
+.film .naiwa-stage{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;opacity:0;transition:opacity .9s var(--std);pointer-events:none}
+.film .naiwa-stage.on{opacity:1}
+/* 表單裡：數量下面的奶娃價那一行 */
+.naiwa-chip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:12px;padding:10px 12px;border-radius:var(--r-ctl);background:var(--navy-tint);color:var(--ink);font-size:15px;line-height:1.6}
+.naiwa-tag{display:inline-block;padding:1px 8px;border:1.5px solid var(--navy);border-radius:6px;color:var(--navy);font-weight:900;font-size:13px;letter-spacing:.08em;transform:rotate(-3deg)}
+.naiwa-t{flex:1 1 12em}
+.naiwa-t .num{color:var(--navy)}
+.naiwa-chip .linkbtn{margin-left:auto}
+@media (prefers-reduced-motion: reduce){.naiwa{display:none}.film .naiwa-stage{transition:none}}

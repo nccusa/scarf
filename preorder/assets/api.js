@@ -29,6 +29,8 @@
     // v12：按「套用」驗優惠代碼、會費優惠即時比對（一位）：一樣經過 Edge Function（記來源、驗 Turnstile）
     async promoCheck(code) { return remote.fn({ action: 'promo', order: { promo_code: code } }); },
     async memberLive(sid, name, captchaToken) { return remote.fn({ action: 'member', order: { sid, name }, token: captchaToken || '' }); },
+    // v17（12/18）：奶娃通道。直接叫資料庫（同一來源、同一學號錯太多次會暫停）；對了才回傳奶娃價
+    async naiwaCheck(sid, name) { return remote.rpc('gs_naiwa_check', { p: { sid, name } }); },
     async fn(body) {
       const r = await fetch(C.supabase.orderFunction, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       return handle(r);
@@ -73,12 +75,14 @@
     gs_admin_import_member_hashes: ['p_rows jsonb', 'p_term text', 'p_replace boolean'],
     // v3
     gs_admin_cancel_candidates: [], gs_admin_cancel_warn: ['p_order_nos text[]', 'p_reason text'], gs_admin_cancel_orders: ['p_order_nos text[]', 'p_reason text'],
+    gs_naiwa_check: ['p jsonb'], gs_admin_naiwa_get: [], gs_admin_naiwa_save: ['p jsonb', 'p_reason text'],   // v17 奶娃價
+    gs_admin_naiwa_set_list: ['p jsonb', 'p_reason text'], gs_admin_naiwa_remove: ['p_sid text', 'p_reason text'],
     gs_admin_quota_lookup: ['p_sid text'], gs_admin_quota_transfer: ['p_sid text', 'p_to_order_no text', 'p_reason text'],
     gs_admin_mail_status: [], gs_admin_mail_retry: ['p_ids bigint[]', 'p_reason text'], gs_admin_mail_test: [],
   };
   // 測試環境的後台身分（90_test_seed.sql 建的「測試管理員」）
   const TEST_ADMIN = '00000000-0000-4000-8000-00000000a001';
-  const TEST_DB = 'idb://gs-preorder-test-v32';
+  const TEST_DB = 'idb://gs-preorder-test-v36';
   let dbPromise = null;
   // PGlite 的程式和資料都放在網站自己的資料夾。pglite.data 包在 pglite-data.wasm 的自訂區段裡
   //（預覽頁不服務 .data 副檔名，見 tools/pack_data_wasm.py），這裡取回來交給 PGlite。
@@ -164,6 +168,7 @@
     async precheck(p) { return local.rpc('gs_member_precheck', { p, p_client: {} }); },
     async promoCheck(code) { return local.rpc('gs_promo_check', { p: { promo_code: code }, p_client: {} }); },
     async memberLive(sid, name) { return local.rpc('gs_member_live', { p: { sid, name }, p_client: {} }); },
+    async naiwaCheck(sid, name) { return local.rpc('gs_naiwa_check', { p: { sid, name } }); },
   };
 
   // 清空測試資料（只有測試環境有）
@@ -183,6 +188,7 @@
     precheck: (p, captchaToken) => B.precheck(p, captchaToken),
     promoCheck: (code) => B.promoCheck(code),                         // v12
     memberLive: (sid, name, captchaToken) => B.memberLive(sid, name, captchaToken),
+    naiwaCheck: (sid, name) => B.naiwaCheck(sid, name),                 // v17 奶娃通道
     applyPromo: (token, code, confirm) => B.rpc('gs_apply_promo', { p_token: token, p_code: code, p_confirm: !!confirm }),
     getOrder: (token) => B.rpc('gs_get_order', { p_token: token }),
     findOrders: (phone, email) => B.rpc('gs_find_orders', { p_phone: phone, p_email: email }),
