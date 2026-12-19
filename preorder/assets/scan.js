@@ -207,14 +207,24 @@
   });
 
   // ---------- 條碼槍（模擬鍵盤，和鏡頭同時能用） ----------
-  let buf = '', lastKey = 0;
+  // 12/19：注音在中文模式也收得到（GS.gunKey 看實體按鍵）；字和字之間最多等 0.4 秒（無線槍有時一段一段送）；
+  // 結尾是 Enter 或 Tab 都可以；沒設結尾的槍，打得像機器一樣快、停下來 0.3 秒就當掃完
+  let buf = '', lastKey = 0, gaps = [], tmo = 0;
+  const gunReset = () => { buf = ''; gaps = []; clearTimeout(tmo); };
+  const gunFire = () => { const v = buf; gunReset(); if (v.length >= 6) onCode(v, 'gun'); };
   document.addEventListener('keydown', (ev) => {
     if (!me || $('app').hidden) return;
-    if (ev.target && /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName)) return;
+    const t = ev.target;
+    if (t && /INPUT|TEXTAREA|SELECT/.test(t.tagName) && t.getClientRects().length) return;   // 看得到的輸入框：照一般打字
     if (document.querySelector('.sheet.on') || document.querySelector('dialog[open]')) return;
-    const now = Date.now(); if (now - lastKey > 120) buf = ''; lastKey = now;
-    if (ev.key === 'Enter') { if (buf.length >= 6) { ev.preventDefault(); onCode(buf, 'gun'); } buf = ''; return; }
-    if (ev.key.length === 1) buf += ev.key;
+    const ch = GS.gunKey(ev);
+    if (!ch) return;
+    const now = Date.now();
+    if (now - lastKey > 400) gunReset(); else if (buf) gaps.push(now - lastKey);
+    lastKey = now; clearTimeout(tmo);
+    if (ch === '\n') { if (buf.length >= 6) { ev.preventDefault(); gunFire(); } else gunReset(); return; }
+    buf += ch;
+    tmo = setTimeout(() => { if (buf.length >= 6 && gaps.length >= 3 && gaps.reduce((a, b) => a + b, 0) / gaps.length < 50) gunFire(); }, 300);
   });
 
   // ---------- 網路狀態 ----------
@@ -339,7 +349,7 @@ ${d.arrived_at ? '' : `<div class="hint">${ic('info')}<span>後台還沒標「�
 
   // ---------- 查詢 ----------
   function parse(raw) {
-    const v = String(raw || '').trim().toUpperCase().replace(/\s/g, '');
+    const v = String(raw || '').normalize('NFKC').trim().toUpperCase().replace(/\s/g, '');
     const gm = v.match(/GS-[2-9A-HJKMNP-Z]{6}/);
     if (gm) return { no: gm[0] };
     if (/^[2-9A-HJKMNP-Z]{6}$/.test(v)) return { no: 'GS-' + v };

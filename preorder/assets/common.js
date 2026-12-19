@@ -65,6 +65,19 @@
     el.hidden = false;
   };
   GS.nl2p = (t) => String(t || '').split(/\n{2,}/).map((p) => `<p>${GS.esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+  // 條碼槍（模擬鍵盤）的一個按鍵 → 字元；結尾的 Enter、Tab 回傳 '\n'。
+  // 12/19 會長：會辦電腦掃學生證有嗶、畫面沒反應。注音等輸入法在中文模式時，按鍵的 key 會變成 'Process'，
+  // 這時改看實體按鍵位置（code）還原成數字、英文字母和「-」。
+  GS.gunIme = (ev) => !!(ev.isComposing || ev.keyCode === 229 || ev.key === 'Process' || ev.key === 'Unidentified');
+  GS.gunKey = (ev) => {
+    const c = ev.code || '';
+    if (ev.key === 'Enter' || ev.key === 'Tab' || c === 'Enter' || c === 'NumpadEnter' || c === 'Tab') return '\n';
+    if (!GS.gunIme(ev) && ev.key && ev.key.length === 1) return ev.key;
+    let m;
+    if ((m = /^(?:Digit|Numpad)(\d)$/.exec(c))) return m[1];
+    if ((m = /^Key([A-Z])$/.exec(c))) return m[1];
+    return { Minus: '-', NumpadSubtract: '-', Period: '.', NumpadDecimal: '.', Slash: '/' }[c] || '';
+  };
 
   // 後台改的頁面內容：商品、賣方、待補資訊、調查數字、圖片、標題、公告
   // ---------- Email 打錯偵測 ----------

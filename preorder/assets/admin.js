@@ -479,7 +479,7 @@ ${ready ? `<div class="scanbox" style="margin-top:14px"><div class="f" style="fl
       $('#pk-detail').addEventListener('click', () => openOrder(d.order_no));
     };
     const go = async (raw) => {
-      let v = String(raw != null ? raw : $('#pk-no').value).trim().toUpperCase().replace(/\s/g, '');
+      let v = String(raw != null ? raw : $('#pk-no').value).normalize('NFKC').trim().toUpperCase().replace(/\s/g, '');
       if (!v) return;
       const gm = v.match(/GS-[2-9A-HJKMNP-Z]{6}/);
       if (gm) v = gm[0]; else if (/^[2-9A-HJKMNP-Z]{6}$/.test(v)) v = 'GS-' + v;
@@ -495,7 +495,22 @@ ${ready ? `<div class="scanbox" style="margin-top:14px"><div class="f" style="fl
       $$('[data-pick]').forEach((b) => b.addEventListener('click', () => show(b.dataset.pick)));
     };
     $('#pk-go').addEventListener('click', () => go());
-    $('#pk-no').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); go(); } });
+    // 條碼槍：注音在中文模式時，框裡會變成注音、Enter 也收不到 → 改用實體按鍵還原的字查；結尾是 Tab 的槍也收（12/19）
+    let gb = '', gl = 0, gi = false;
+    $('#pk-no').addEventListener('keydown', (ev) => {
+      const ch = GS.gunKey(ev), now = Date.now();
+      if (now - gl > 1500) { gb = ''; gi = false; }
+      gl = now;
+      if (ch === '\n') {
+        const tab = ev.key === 'Tab' || ev.code === 'Tab';
+        const useBuf = gb.length >= 6 && (gi || tab);
+        const v = gb; gb = ''; gi = false;
+        if (useBuf) { ev.preventDefault(); const pk = $('#pk-no'); pk.blur(); setTimeout(() => { go(v); pk.focus(); }, 0); }
+        else if (!tab) { ev.preventDefault(); go(); }
+        return;
+      }
+      if (ch) { gb += ch; if (GS.gunIme(ev)) gi = true; }
+    });
     $('#pk-cam').addEventListener('click', async () => {
       if (SCAN.stream) { stopScan(); return; }
       const v = $('#pk-v'), msg = $('#pk-msg');
