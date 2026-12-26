@@ -35,9 +35,9 @@
   const normCode = (v) => String(v || '').normalize('NFKC').replace(/\s+/g, '').toUpperCase();
   const promoInfo = () => (cat && cat.promo) || {};
   const promoOk = () => !!promoInfo().on && promo.ok && !!promo.code;
-  const listPrice = () => g('price_general', 390);
+  const listPrice = () => g('price_general', 440);
   const genPrice = () => (promoOk() ? promoInfo().price : listPrice());
-  const memList = () => g('price_member', 340);
+  const memList = () => g('price_member', 390);
   const memPrice = () => (promoOk() && promoInfo().member_price != null ? promoInfo().member_price : memList());
   const memPromo = () => promoInfo().member_price != null && promoInfo().member_price < memList();   // 代碼也折會費優惠價
   // 代碼到期：資料庫存「這一刻起失效」（例如 12/28 00:00），00:00 一律寫成前一天 23:59（GS.endAt，12/14 會長）

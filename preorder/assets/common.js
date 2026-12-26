@@ -17,10 +17,10 @@
     const t = (C && C.texts) || {}, c = cat || GS._cat || {};
     const v = t[k] == null || String(t[k]).trim() === '無' ? '' : String(t[k]);
     // 12/9 390 的預設叫法改成「預購價」：{預購價}、{預購價金額} 和舊的 {優惠價}、{優惠價金額} 一樣
-    const gp = GS.money(c.price_general != null ? c.price_general : 390);
+    const gp = GS.money(c.price_general != null ? c.price_general : 440);
     return v.replace(/\{(優惠價|預購價|會費優惠價|優惠價金額|預購價金額|會費優惠價金額|運費)\}/g, (_, x) => ({
       優惠價: GS.pn('general'), 預購價: GS.pn('general'), 會費優惠價: GS.pn('member'),
-      優惠價金額: gp, 預購價金額: gp, 會費優惠價金額: GS.money(c.price_member != null ? c.price_member : 340),
+      優惠價金額: gp, 預購價金額: gp, 會費優惠價金額: GS.money(c.price_member != null ? c.price_member : 390),
       運費: GS.money(c.shipping_fee != null ? c.shipping_fee : 75) })[x]);
   };
 
@@ -519,7 +519,7 @@
     const prov = cat && cat.provisional && cat.provisional.includes('preorder_close_at') ? '（暫定）' : '';
     const maxq = cat ? cat.max_qty_per_order : null;
     const mem = !cat || cat.member_price_enabled !== false; // 後台關掉會費優惠價時，須知不提會費優惠價
-    const gen = GS.money(cat ? cat.price_general : 390), fee = GS.money(cat ? cat.shipping_fee : 75);
+    const gen = GS.money(cat ? cat.price_general : 440), fee = GS.money(cat ? cat.shipping_fee : 75);
     const thr = cat ? cat.threshold : 300, hold = cat ? cat.transfer_hold_days : 3;
     // 12/9 會長：之後可能不開放付現金 → 付款那句照後台「開賣設定 → 領取和付款方式」的開關寫
     const tr = !cat || cat.transfer_enabled !== false, cash = !cat || cat.cash_enabled !== false;
@@ -536,7 +536,7 @@
 <ul>
 <li>${GS.pn('general')} ${gen}。${maxq ? `一筆最多 ${maxq} 條。` : ''}</li>
 ${promoLine}
-${mem ? `<li>${e(GS.pn('member'))} ${GS.money(cat ? cat.price_member : 340)}：有繳會費的同學每人第一條，學號和姓名要對得上會費名單；到辦公室領或寄送都可以。</li>` : ''}
+${mem ? `<li>${e(GS.pn('member'))} ${GS.money(cat ? cat.price_member : 390)}：有繳會費的同學每人第一條，學號和姓名要對得上會費名單；到辦公室領或寄送都可以。</li>` : ''}
 <li>7-11 寄送每筆訂單另加運費 ${fee}${mem ? `（${GS.pn('general')}和${e(GS.pn('member'))}都一樣）` : ''}；到學生會辦公室領免運費。</li>
 <li>${payLine}</li>
 </ul></section>
