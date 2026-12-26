@@ -363,15 +363,70 @@ ${ov.test_mode && can('admin') && ov.test_orders ? `<div class="cardx"><h3>試�
     csv(`畢業領巾預購名單_${toLocal(new Date().toISOString()).replace(/[-:T]/g, '')}.csv`, K.map((k) => k[1]), rows.map((r) => K.map(([k]) => (k === 'created_at' ? GS.dt(r[k]) : k === 'gift' ? (r[k] ? '是' : '') : r[k]))));
     toast(`匯出 ${rows.length} 列（一條領巾一列）`);
   }
-  async function giftOrder() {
-    const a = await askReason('新增贈送訂單（0 元，直接是已付款；會寄贈送通知到填的 Email）', 'IG 抽獎得獎', `<div class="grid2" style="margin-top:10px">
-<label class="f"><span class="lab">姓名</span><input class="input" data-x="name" maxlength="30"></label><label class="f"><span class="lab">手機</span><input class="input" data-x="phone" inputmode="numeric" maxlength="12"></label>
-<label class="f"><span class="lab">Email</span><input class="input" data-x="email" type="email"></label><label class="f"><span class="lab">條數</span><input class="input" data-x="qty" type="number" min="1" max="5" value="1"></label></div>`);
-    if (!a) return;
-    await busy(null, async () => {
-      const o = await call('gs_admin_create_gift_order', { p: { buyer_name: a.name, phone: a.phone, email: a.email, qty: Number(a.qty || 1), delivery: 'pickup' }, p_reason: a.reason });
-      toast('已建立 ' + o.order_no); loadOrders(); openOrder(o.order_no);
+  // 12/27 會長：可以選 7-ELEVEN 超商取貨。資料庫的 gs_admin_create_gift_order 不檢查門市，所以這裡一定要擋（查不到、不收店到店、清單抓不到都不能送出）
+  function giftOrder() {
+    const d = document.createElement('dialog');
+    d.className = 'ask gift-dlg';
+    const f1 = (id, label, attrs, hint, after) => `<div class="field"><label for="${id}">${label}</label><input class="input" id="${id}" autocomplete="off" ${attrs}>${after || ''}${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
+    d.innerHTML = `<form novalidate><h3 class="gift-t">新增贈送訂單</h3><p class="small muted">0 元，建立後直接是已付款，會寄贈送通知到填的 Email。</p>
+<div class="grid2 gift-g">${f1('gf-name', '姓名', 'maxlength="30"')}${f1('gf-phone', '手機', 'type="tel" inputmode="tel" maxlength="16"')}${f1('gf-email', 'Email', 'type="email" maxlength="120"')}${f1('gf-qty', '條數', 'type="number" min="1" max="5" value="1"', '1～5 條')}</div>
+<fieldset class="tiles gift-dv"><legend class="lab">領取方式</legend>
+<label class="tile"><input type="radio" name="gfdv" value="pickup" checked><span class="t">學生會辦公室領取</span></label>
+<label class="tile"><input type="radio" name="gfdv" value="ship"><span class="t">7-ELEVEN 超商取貨</span><span class="d">不收運費</span></label></fieldset>
+<div id="gf-ship" hidden><div class="grid2 gift-g">${f1('gf-rn', '收件人姓名', 'maxlength="30"', '要和證件上的一樣，取件時要看證件')}${f1('gf-rp', '收件人手機', 'type="tel" inputmode="tel" maxlength="16"')}</div>
+${f1('gf-sid', '門市店號', 'inputmode="numeric" maxlength="6" placeholder="6 個數字"', `填 6 碼後會帶出門市名稱和地址，請和得獎者確認。不知道店號可以用「<a href="${e(C.storeLookupUrl)}" target="_blank" rel="noopener">門市查詢</a>」找。`, '<div class="store-info" id="gf-sinfo" hidden aria-live="polite"></div>')}</div>
+<div class="field"><label for="gf-why">原因（會記在操作紀錄）</label><textarea class="input" id="gf-why" rows="2" maxlength="300">IG 抽獎得獎</textarea></div>
+<p class="err" id="gf-err" role="alert" hidden></p>
+<div class="row"><button type="button" class="btn btn-ghost" id="gf-no">取消</button><button class="btn btn-primary" id="gf-ok">建立並寄通知</button></div></form>`;
+    document.body.appendChild(d);
+    const q = (id) => d.querySelector('#gf-' + id), ship = () => d.querySelector('[name=gfdv]:checked').value === 'ship';
+    const close = () => { d.close(); d.remove(); };
+    const err = (msg, el) => { q('err').textContent = msg || ''; q('err').hidden = !msg; if (el) el.focus(); };
+    const need = (label) => (v) => (v.length > 0 ? { ok: true, v } : { block: true, msg: '請填' + label });
+    GS.live(q('name'), need('姓名')); GS.live(q('rn'), need('收件人姓名'));
+    GS.livePhone(q('phone')); GS.livePhone(q('rp'));
+    GS.live(q('email'), (v) => GS.emailCheck(v, null), { norm: GS.cleanEmail, format: GS.cleanEmail });
+    GS.liveStore(q('sid'), q('sinfo'), null);
+    // 收件人預設帶訂購人的；自己改過就不再跟著變
+    const own = { rn: false, rp: false };
+    const follow = () => [['name', 'rn'], ['phone', 'rp']].forEach(([a, b]) => { if (!own[b] && q(b).value !== q(a).value) { q(b).value = q(a).value; q(b)._live.clear(); } });
+    ['name', 'phone'].forEach((k) => ['input', 'blur'].forEach((ev) => q(k).addEventListener(ev, follow)));
+    ['rn', 'rp'].forEach((k) => q(k).addEventListener('input', () => { own[k] = true; }));
+    d.querySelectorAll('[name=gfdv]').forEach((r) => r.addEventListener('change', () => {
+      q('ship').hidden = !ship(); err('');
+      if (ship()) { follow(); GS.stores.load().then(() => { if (ship() && GS.stores.failed()) err('門市清單抓不到，現在不能建超商取貨的訂單。請重新整理後台再試一次。'); }); }
+    }));
+    q('no').addEventListener('click', close);
+    d.addEventListener('cancel', () => d.remove());
+    let going = false;
+    d.querySelector('form').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      if (going) return;
+      going = true; err(''); q('ok').classList.add('busy');
+      try {
+        const checks = [['name', '請填姓名'], ['phone', '請填手機'], ['email', '請填 Email']];
+        const toShip = ship();
+        if (toShip) {
+          follow(); await GS.stores.load();
+          if (!GS.stores.ready()) { err('門市清單抓不到，現在不能建超商取貨的訂單。請重新整理後台再試一次。'); return; }
+          checks.push(['rn', '請填收件人姓名'], ['rp', '請填收件人手機'], ['sid', '請填門市店號']);
+        }
+        const bad = checks.filter(([k, m]) => q(k)._live.bad(m));
+        if (bad.length) { q(bad[0][0]).focus(); return; }
+        const qty = Number(q('qty').value), why = q('why').value.trim();
+        if (!Number.isInteger(qty) || qty < 1 || qty > 5) { err('條數要填 1～5', q('qty')); return; }
+        if (why.length < 2) { err('請寫原因', q('why')); return; }
+        const p = { buyer_name: q('name').value.trim(), phone: GS.normPhone(q('phone').value), email: GS.cleanEmail(q('email').value), qty, delivery: toShip ? 'ship' : 'pickup' };
+        if (toShip) {
+          const st = GS.stores.get(GS.normStore(q('sid').value));
+          if (!st || st.level === 'block') { err('這家門市不能寄送，請改填其他門市', q('sid')); return; }
+          p.shipment = { recipient_name: q('rn').value.trim(), recipient_phone: GS.normPhone(q('rp').value), store_id: st.id, store_name: st.name };
+        }
+        const o = await call('gs_admin_create_gift_order', { p, p_reason: why });
+        close(); toast('已建立 ' + o.order_no); loadOrders(); openOrder(o.order_no);
+      } catch (x) { err(String(x.message || x)); } finally { going = false; q('ok') && q('ok').classList.remove('busy'); }
     });
+    d.showModal(); q('name').focus();
   }
 
   // 單筆訂單（右側抽屜）
