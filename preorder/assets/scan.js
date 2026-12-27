@@ -106,17 +106,21 @@
 <form id="lg"><label class="fld"><span>Email</span><input type="email" id="lg-email" autocomplete="username" required></label>
 <label class="fld"><span>密碼</span><input type="password" id="lg-pw" autocomplete="current-password" required></label>
 <p class="note">和預購後台、財務部報帳系統同一組帳號。在這台裝置的後台登入過，這裡就不用再登入。</p>
-<button class="primary" id="lg-btn">登入</button><p class="err" id="lg-err" role="alert">${e(msg || '')}</p></form>`;
+<div id="lg-captcha"></div><button class="primary" id="lg-btn">登入</button><p class="err" id="lg-err" role="alert">${e(msg || '')}</p></form>`;
     $('lg').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const btn = $('lg-btn'); $('lg-err').textContent = ''; btn.disabled = true; btn.textContent = '登入中…';
       try {
-        const { data, error } = await sb.auth.signInWithPassword({ email: $('lg-email').value.trim(), password: $('lg-pw').value });
-        if (error) { $('lg-err').textContent = /Invalid login/i.test(error.message) ? 'Email 或密碼不對' : '登入失敗：' + error.message; return; }
+        const cap = window.NccusaLoginCaptcha;
+        const captchaToken = cap ? await cap.token() : undefined;
+        const { data, error } = await sb.auth.signInWithPassword({ email: $('lg-email').value.trim(), password: $('lg-pw').value, options: { captchaToken } });
+        if (cap) cap.reset();
+        if (error) { $('lg-err').textContent = /Invalid login/i.test(error.message) ? 'Email 或密碼不對' : cap && cap.isError(error.message) ? cap.MSG : '登入失敗：' + error.message; return; }
         GS.api.setToken(data.session.access_token);
         await enter();
       } finally { btn.disabled = false; btn.textContent = '登入'; }
     });
+    if (window.NccusaLoginCaptcha) window.NccusaLoginCaptcha.mount($('lg-captcha'));
     if (GS.googleLogin) GS.googleLogin.mount($('lg-google'), $('lg-or'), sb, (s) => { GS.api.setToken(s.access_token); enter(); }, (m) => { $('lg-err').textContent = m; });
   }
   async function enter() {

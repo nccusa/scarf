@@ -129,15 +129,24 @@
     b.innerHTML = `<div class="g-login" id="lg-google" hidden></div><div class="g-or" id="lg-or" hidden>或用 Email 和密碼登入</div>
 <form id="lg">${field('lg-email', 'Email', '<input class="input" id="lg-email" type="email" autocomplete="username" required>')}
 ${field('lg-pw', '密碼', '<input class="input" id="lg-pw" type="password" autocomplete="current-password" required>', '和財務部報帳系統同一組帳號密碼；忘記密碼請到報帳系統重設。')}
-<button class="btn btn-primary" style="width:100%;margin-top:6px">登入</button><p class="err" id="lg-err" role="alert">${e(msg || '')}</p></form>`;
+<div id="lg-captcha"></div><button class="btn btn-primary" id="lg-btn" style="width:100%;margin-top:6px">登入</button><p class="err" id="lg-err" role="alert">${e(msg || '')}</p></form>`;
     $('#lg').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       $('#lg-err').textContent = '';
-      const { data, error } = await sb.auth.signInWithPassword({ email: $('#lg-email').value.trim(), password: $('#lg-pw').value });
-      if (error) { $('#lg-err').textContent = /Invalid login/i.test(error.message) ? 'Email 或密碼不對' : '登入失敗：' + error.message; return; }
+      const cap = window.NccusaLoginCaptcha, btn = $('#lg-btn');
+      if (btn.disabled) return;
+      btn.disabled = true; btn.textContent = '登入中…';
+      const { data, error } = await (async () => {
+        try {
+          const captchaToken = cap ? await cap.token() : undefined;
+          return await sb.auth.signInWithPassword({ email: $('#lg-email').value.trim(), password: $('#lg-pw').value, options: { captchaToken } });
+        } finally { if (cap) cap.reset(); btn.disabled = false; btn.textContent = '登入'; }
+      })();
+      if (error) { $('#lg-err').textContent = /Invalid login/i.test(error.message) ? 'Email 或密碼不對' : cap && cap.isError(error.message) ? cap.MSG : '登入失敗：' + error.message; return; }
       GS.api.setToken(data.session.access_token);
       enter();
     });
+    if (window.NccusaLoginCaptcha) window.NccusaLoginCaptcha.mount($('#lg-captcha'));
     if (GS.googleLogin) GS.googleLogin.mount($('#lg-google'), $('#lg-or'), sb, (s) => { GS.api.setToken(s.access_token); enter(); }, (m) => { $('#lg-err').textContent = m; });
   }
   async function enter() {
