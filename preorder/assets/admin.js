@@ -129,7 +129,7 @@
     // 「用 Google 登入」（試用中，開關在 config.js 的 googleLogin；沒開就完全不出現）（12/10 另一個對話加的，照搬）
     b.innerHTML = `<div class="g-login" id="lg-google" hidden></div><div class="g-or" id="lg-or" hidden>或用 Email 和密碼登入</div>
 <form id="lg">${field('lg-email', 'Email', '<input class="input" id="lg-email" type="email" autocomplete="username" required>')}
-${field('lg-pw', '密碼', '<input class="input" id="lg-pw" type="password" autocomplete="current-password" required>', '和財務部報帳系統同一組帳號密碼；忘記密碼請到報帳系統重設。')}
+${field('lg-pw', '密碼', '<input class="input" id="lg-pw" type="password" autocomplete="current-password" required>', '用幹部帳號登入，和報帳系統、幹部入口同一組；忘記密碼請到報帳系統重設。')}
 <div id="lg-captcha"></div><button class="btn btn-primary" id="lg-btn" style="width:100%;margin-top:6px">登入</button><p class="err" id="lg-err" role="alert">${e(msg || '')}</p></form>`;
     $('#lg').addEventListener('submit', async (ev) => {
       ev.preventDefault();
@@ -1244,7 +1244,7 @@ ${field('c-foot', '頁尾補充（選填）', inp('c-foot', ct.footer_note, 'max
 <div class="cardx"><h3>有預購後台權限的人</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>姓名</th><th>部門・職位</th><th>角色</th><th></th></tr></thead><tbody>
 ${r.staff.map((x) => { const c = byId[x.user_id] || {}; return `<tr><td>${e(x.display_name || c.name || '（未命名）')}${x.user_id === r.me ? '<span class="sub">你自己</span>' : ''}</td><td>${e([c.department, c.position].filter(Boolean).join('・'))}<span class="sub">${e(c.email || '')}</span></td>
 <td><select class="input" data-role="${x.user_id}" style="height:38px;width:auto">${Object.entries(ROLE).map(([k, n]) => `<option value="${k}"${x.role === k ? ' selected' : ''}>${n}</option>`).join('')}</select></td><td class="r"><button type="button" class="linkbtn" data-rm="${x.user_id}">移除</button></td></tr>`; }).join('')}</tbody></table></div></div>
-<div class="cardx"><h3>加人</h3>${r.candidates.length ? `<p class="sub">從財務部報帳系統的幹部帳號裡選（同一組帳號密碼登入）。報帳系統沒有帳號的人，要先在報帳系統註冊。</p>
+<div class="cardx"><h3>加人</h3>${r.candidates.length ? `<p class="sub">從幹部帳號裡選（同一組帳號登入）。還沒有幹部帳號的人，請會長或部長先開通。</p>
 <input class="input" id="sf-q" type="search" placeholder="搜尋姓名、部門、職位" style="max-width:360px;margin-bottom:10px"><div class="tbl-wrap" style="max-height:360px"><table class="tbl"><tbody id="sf-list"></tbody></table></div>` : `<p class="sub">${GS.api.isTest ? '測試環境沒有報帳系統的帳號可以選。' : '找不到報帳系統的幹部帳號。'}</p>`}</div>`;
     const drawC = () => {
       const q = (val('sf-q') || '').toLowerCase();
