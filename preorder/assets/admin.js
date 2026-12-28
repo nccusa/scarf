@@ -152,6 +152,9 @@ ${field('lg-pw', '密碼', '<input class="input" id="lg-pw" type="password" auto
     if (GS.googleLogin) GS.googleLogin.mount($('#lg-google'), $('#lg-or'), sb, (s) => { GS.api.setToken(s.access_token); enter(); }, (m) => { $('#lg-err').textContent = m; });
   }
   async function enter() {
+    // 兩步驟驗證（2026-12-28）：有開的人要再輸入 6 碼；按登出就回登入頁
+    if (window.NccusaMfaGate && !(await window.NccusaMfaGate.check(sb))) { showLogin(); return; }
+    { const { data } = await sb.auth.getSession(); GS.api.setToken(data.session ? data.session.access_token : null); }
     let me;
     try { me = await call('gs_admin_whoami'); } catch (err) { showLogin(err.message); return; }
     if (!me || !me.role) {
