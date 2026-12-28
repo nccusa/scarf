@@ -83,7 +83,8 @@
   }
   const fromLocal = (v) => (v ? v + ':00+08:00' : '');
   function csv(name, head, rows) {
-    const cell = (x) => { const s = x == null ? '' : String(x); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const cell = (x) => { let s = x == null ? '' : String(x); if (typeof x !== 'number' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;   // 防止試算表把內容當公式執行（12/28）
+      return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const text = '﻿' + [head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
