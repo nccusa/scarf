@@ -6,7 +6,8 @@
   const C = window.GS_CONFIG, GS = window.GS, $ = GS.$, $$ = GS.$$, e = GS.esc;
   const call = (fn, args) => GS.api.staff(fn, args);
   const A = { role: null, name: '', view: 'home', ov: null, settings: null, of: { q: '', status: [], delivery: '', member: 'any', offset: 0 } };
-  const ROLE = { admin: '管理員', finance: '財務', scanner: '掃碼' };
+  // 2026-12-28 會長決定的叫法：系統管理員、對帳、現場領取（和幹部入口「我的帳號」一致）
+  const ROLE = { admin: '系統管理員', finance: '對帳', scanner: '現場領取' };
   const STATUS = { pending: '待付款', reported: '已回報', paid: '已付款', picked_up: '已領取', shipped: '已寄出', returned: '寄送退回', cancelled: '已取消', refunded: '已退款' };
   const NEXT = {
     pending: ['cancelled'], reported: ['pending', 'cancelled'],
