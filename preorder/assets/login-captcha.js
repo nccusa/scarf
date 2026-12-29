@@ -1,5 +1,4 @@
-// 幹部登入的人機驗證（Cloudflare Turnstile），擋掉程式大量試密碼。2026-12-27 會長決定加的。
-// 報帳系統、幹部入口（nccusa.tw/admin）、領巾後台和掃描器用同一份，改了三個 repo 都要換。
+// 登入頁的人機驗證（Cloudflare Turnstile）。
 // 用法：mount(放驗證框的元素) → 登入前 await token() → 登入後 reset()（一個驗證碼只能用一次）。
 // 平常不會看到驗證框，Cloudflare 覺得可疑時才會出現。
 // 載不到驗證程式時 token() 回傳 undefined，照樣送出，由 Supabase 決定收不收。
