@@ -11,9 +11,9 @@ window.GS_CONFIG = {
   // 'supabase'：正式環境（要等會長同意、資料庫建好後才改）。
   backend: 'supabase',
   supabase: {
-    url: 'https://elcphnjrswnclggxjlbd.supabase.co',  // nccusa-prod（12/13 以前叫 nccu-graduation-scarf）
-    anonKey: 'sb_publishable_kULscWLJwcFp4rNsN-0YVg_bp7OLCRK',  // Supabase 公開金鑰（本來就會出現在網頁上；真正的保護靠資料庫權限）
-    orderFunction: 'https://elcphnjrswnclggxjlbd.supabase.co/functions/v1/gs-order',  // 建立訂單的 Edge Function（gs-order），它會先驗證 Turnstile
+    url: 'https://api.nccusa.tw',  // nccusa-prod（12/13 以前叫 nccu-graduation-scarf）
+    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MzQwNjU0LCJleHAiOjE5NTYwMjA2NTR9.o-6lQnB8RXzEKNEg6-QMYl1j8wCTuNtM2txl7uJBO1Q',  // Supabase 公開金鑰（本來就會出現在網頁上；真正的保護靠資料庫權限）
+    orderFunction: 'https://api.nccusa.tw/functions/v1/gs-order',  // 建立訂單的 Edge Function（gs-order），它會先驗證 Turnstile
   },
   turnstileSiteKey: '0x4AAAAAAGtpyomN3JfzXVF2', // Cloudflare Turnstile 的 site key（12/13 23:40 會長建的 widget，主機名稱 nccusa.tw；本來就會出現在網頁上，不是密碼）。只有 backend 是 supabase 時才會顯示驗證
   siteUrl: 'https://nccusa.tw/scarf/preorder/',  // 信件裡的訂單連結會用到
